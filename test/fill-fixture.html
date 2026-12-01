@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fill fixture</title></head>
+<body>
+  <!-- A stand-in for a site's edit form, used to check the fill adapter by hand or from a browser. -->
+  <input id="search" type="text" placeholder="Search">
+  <!-- Like OnlineJobs.ph: a site search box whose label mentions "job title". Must never be filled. -->
+  <form role="search" action="/jobsearch"><input id="jobsearch" type="search" placeholder="Search for a job title"></form>
+  <div role="dialog" aria-modal="true">
+    <h2>Edit intro</h2>
+    <div><label for="hl">Headline</label><input id="hl" type="text" maxlength="220"></div>
+    <div><label for="ab">About</label><textarea id="ab"></textarea></div>
+    <div><span id="d-label">Description</span><div id="desc" contenteditable="true" aria-labelledby="d-label"></div></div>
+    <div><label for="short">Title</label><input id="short" type="text" maxlength="10"></div>
+  </div>
+  <!-- Like LinkedIn's position form: a native <dialog open>, label "Job title*", rich-text "Highlights". -->
+  <dialog open id="pos">
+    <div><label for="jt">Job title*</label><input id="jt" type="text"></div>
+    <div><span id="h-label">Highlights, maximum 2,000 characters</span><div id="hi" contenteditable="true" aria-labelledby="h-label"></div></div>
+  </dialog>
+  <script>
+    // Like React: count input events so we can see the page noticed the change.
+    window.inputEvents = 0;
+    document.addEventListener('input', () => window.inputEvents++);
+  </script>
+</body>
+</html>

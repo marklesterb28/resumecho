@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resumecho banner</title>
+<style>
+  @font-face { font-family:'Departure Mono'; src:url('fonts/DepartureMono-Regular.otf') format('opentype'); }
+  html, body { margin:0; width:1280px; height:320px; background:#04110a; overflow:hidden; }
+  .b { position:relative; width:1280px; height:320px; display:flex; align-items:center; gap:44px; padding:0 80px; box-sizing:border-box;
+       background:radial-gradient(ellipse at 30% 50%, #0b2416 0%, #04110a 70%); }
+  .b::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.5)); }
+  img { width:176px; height:176px; image-rendering:pixelated; filter:drop-shadow(0 0 10px rgba(140,255,178,.3)); }
+  .wm { font-family:'Departure Mono', monospace; font-size:88px; line-height:1; color:#4fae74; }
+  .wm b { font-weight:400; color:#8cffb2; text-shadow:0 0 10px rgba(140,255,178,.5); }
+  .wm i { display:inline-block; width:.55em; height:.9em; background:#8cffb2; vertical-align:-.08em; margin-left:.06em; box-shadow:0 0 10px rgba(140,255,178,.6); }
+  .tag { font-family:'Departure Mono', monospace; font-size:22px; color:#86b898; margin-top:18px; }
+  .tag span { color:#8cffb2; }
+</style>
+</head>
+<body>
+<div class="b">
+  <img src="../../extension/icons/icon.svg" alt="">
+  <div>
+    <div class="wm">resum<b>echo</b><i></i></div>
+    <div class="tag">one resume <span>›</span> every job site <span>·</span> local-only <span>·</span> no AI needed</div>
+  </div>
+</div>
+</body>
+</html>

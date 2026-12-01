@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumecho animated logo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f7f7f5; --ink:#1d1f21; --muted:#5f6368; --line:#e2e2dd; --T:5s; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 16px 48px; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  p.lead { color:var(--muted); margin:0 0 20px; max-width:900px; }
+  .sw { max-width:900px; margin:0 auto 12px; border-radius:12px; padding:40px 28px; display:flex; align-items:center; justify-content:space-between; gap:28px; flex-wrap:wrap; overflow:hidden; }
+  .light { background:#fff; border:1px solid var(--line); --wm-ink:#1d1f21; --wm-acc:#1f6feb; }
+  .dark { background:#111315; --wm-ink:#e8e8e6; --wm-acc:#4c8dff; }
+  .slate { background:#3d4a52; --wm-ink:#f2f4f5; --wm-acc:#9cc2ff; }
+  button { font:inherit; padding:6px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+
+  .wm { font-family:Outfit, "Segoe UI", sans-serif; font-size:72px; font-weight:400; letter-spacing:-0.01em; line-height:1; color:var(--wm-ink); white-space:nowrap; }
+  .acc { color:var(--wm-acc); }
+  .tail { width:2.1em; height:1.25em; vertical-align:-.25em; overflow:visible; margin-left:-.02em; }
+  .tail * , .icon * { transform-box:view-box; transform-origin:0 0; }
+
+  /* A wave leaves the o, travels to an unseen wall, bounces back, and where it lands an echo appears. */
+  .out  { opacity:0; animation:out  var(--T) linear infinite both; }
+  .back { opacity:0; animation:back var(--T) linear infinite both; }
+  .echo { opacity:var(--rest); animation:land var(--T) linear infinite both; transform-origin:var(--ox) var(--oy); transform-box:view-box; }
+  .src  { animation:kick var(--T) ease-out infinite both; transform-origin:var(--ox) var(--oy); }
+  .b2 { animation-delay:.55s; }
+  @keyframes out {
+    0%   { opacity:0;   transform:translate(var(--from), var(--cy)) scale(.85); }
+    2%   { opacity:1; }
+    22%  { opacity:.5;  transform:translate(var(--wall), var(--cy)) scale(1.7); }
+    22.1%, 100% { opacity:0; transform:translate(var(--wall), var(--cy)) scale(1.7); }
+  }
+  @keyframes back {
+    0%, 22% { opacity:0; transform:translate(var(--wall), var(--cy)) scale(1.7); }
+    22.1% { opacity:.5; }
+    39%   { opacity:.85; transform:translate(var(--land), var(--cy)) scale(1); }
+    40%, 100% { opacity:0; transform:translate(var(--land), var(--cy)) scale(1); }
+  }
+  @keyframes land {
+    0%, 38.5% { opacity:0; transform:scale(1.18); }
+    41%  { opacity:calc(var(--rest) + .25); transform:scale(.97); }
+    45%  { opacity:var(--rest); transform:scale(1); }
+    84%  { opacity:var(--rest); transform:scale(1); }
+    94%, 100% { opacity:0; transform:scale(1); }
+  }
+  @keyframes kick {
+    0% { transform:scale(1); } 2.5% { transform:scale(1.06); } 7%, 100% { transform:scale(1); }
+  }
+
+  .paused * { animation-play-state:paused !important; }
+  @media (prefers-reduced-motion: reduce) { .out, .back { display:none; } .echo, .src { animation:none; } }
+</style>
+</head>
+<body>
+<h1>Resumecho: animated logo</h1>
+<p class="lead">Three waves ripple out of the o and it fades. They bounce off an unseen wall and come back one after another; each lands as the left side of the o, then flips across to form the right side. Every return makes the o thicker, until it is whole again. No libraries; it stays still for people who turn off motion. <button id="pp">Pause</button></p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82ff"/><stop offset="1" stop-color="#1a5fd6"/></linearGradient></defs>
+</svg>
+
+<script>
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; };
+
+  // v2: the o is rebuilt by its own echo.
+  // Half of the o leaves as a wave and the o fades. The wave hits a wall, comes back, becomes the
+  // left side of the o, then flips across to form the right side. Each return makes the o thicker.
+  // g: { cx, cy, r, wall (how far the wave travels), w (full stroke), waveW, color }
+  const T = 4.4; // seconds per loop
+  function drawRebuild(svg, g) {
+    const { cx, cy, r } = g;
+    const half = (dir) => `M${cx} ${cy - r}A${r} ${r} 0 0 ${dir} ${cx} ${cy + r}`;
+    const mk = (d, w) => el('path', { d, fill: 'none', stroke: g.color, 'stroke-width': w, 'stroke-linecap': 'butt' }, svg);
+    const L = mk(half(0), g.w), R = mk(half(1), g.w);
+    const key = { L: [], R: [] };
+    const nodes = [['L', L], ['R', R]];
+    const at = (who, t, props) => key[who].push({ t, ...props });
+    const tf = (dx, sx, sy) => `translate(${dx}px,0) scale(${sx},${sy})`;
+
+    // 0: full o. Three waves ripple out of its right side, one after another; the o fades.
+    at('L', 0, { opacity: 1, strokeWidth: g.w }); at('R', 0, { opacity: 1, strokeWidth: g.w });
+    at('L', .45, { opacity: .14, strokeWidth: g.w * .16 }); at('R', .45, { opacity: .14, strokeWidth: g.w * .16 });
+
+    // Each wave: out to the wall, bounce, back to become the left side, flip across to the right side.
+    // Each landing makes the o thicker. Later waves are a little thinner and travel a little less far.
+    const waves = [{ k: .42, op: .55 }, { k: .72, op: .8 }, { k: 1, op: 1 }];
+    const gap = .2, go = .55, back = .55, flip = .2;
+    waves.forEach(({ k, op }, i) => {
+      const id = 'W' + i, W = mk(half(1), g.waveW * (1 - i * .15));
+      W.setAttribute('stroke-linecap', 'round');
+      W.style.transformBox = 'view-box';
+      W.style.transformOrigin = `${cx}px ${cy}px`;
+      key[id] = []; nodes.push([id, W]);
+      const wall = g.wall * (1 - i * .12), spread = 1.75 - i * .12;
+      let t = i * gap;
+      at(id, 0, { opacity: 0, transform: tf(0, 1, 1) });
+      at(id, t, { opacity: 0, transform: tf(0, 1, 1) });
+      at(id, t + .03, { opacity: 1 - i * .15, transform: tf(0, 1, 1), easing: 'cubic-bezier(.2,.6,.4,1)' });
+      t += go;
+      at(id, t, { opacity: .4, transform: tf(wall, 1, spread) });                                  // hits the wall
+      at(id, t, { opacity: .4, transform: tf(wall, -1, spread), easing: 'cubic-bezier(.45,0,.55,1)' }); // bounces
+      t += back;
+      at(id, t, { opacity: 1, transform: tf(0, -1, 1), easing: 'cubic-bezier(.3,0,.3,1)' });     // lands as the left side
+      at('L', t - .03, { opacity: op * .7, strokeWidth: g.w * k * .7 });
+      at('L', t + .07, { opacity: op, strokeWidth: g.w * k });
+      t += flip;
+      at(id, t, { opacity: 1, transform: tf(0, 1, 1) });                                          // flips across: the right side
+      at('R', t - .03, { opacity: op * .7, strokeWidth: g.w * k * .7 });
+      at('R', t + .07, { opacity: op, strokeWidth: g.w * k });
+      at(id, t + .1, { opacity: 0, transform: tf(0, 1, 1) });
+      at(id, T, { opacity: 0, transform: tf(0, 1, 1) });
+    });
+    // hold the full o, then loop
+    at('L', T, { opacity: 1, strokeWidth: g.w }); at('R', T, { opacity: 1, strokeWidth: g.w });
+    // A whole circle covers the two halves once the o is rebuilt, so no seam shows at rest.
+    const whole = el('circle', { cx, cy, r, fill: 'none', stroke: g.color, 'stroke-width': g.w }, svg);
+    const done = 2 * gap + go + back + flip + .1;
+    key.C = [{ t: 0, opacity: 1 }, { t: .02, opacity: 0 }, { t: done, opacity: 0 }, { t: done + .05, opacity: 1 }, { t: T, opacity: 1 }];
+    nodes.push(['C', whole]);
+
+    for (const [who, node] of nodes) {
+      const frames = key[who].sort((a, b) => a.t - b.t).map(({ t: s, ...p }) => ({ offset: Math.min(1, s / T), ...p }));
+      if (frames[0].offset !== 0) frames.unshift({ ...frames[0], offset: 0 });
+      if (frames.at(-1).offset !== 1) frames.push({ ...frames.at(-1), offset: 1 });
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) node.animate(frames, { duration: T * 1000, iterations: Infinity });
+    }
+  }
+
+  // v1 (kept for reference): the o, its two echoes, and two waves (out and back) per echo.
+  // g: { cx, cy, r, step, wall, sw:[solid, echo1, echo2], color, waveW }
+  function draw(svg, g) {
+    const echoes = [[g.cx + 2 * g.step, g.sw[2], .3, 'b2'], [g.cx + g.step, g.sw[1], .55, '']];
+    for (const [x, w, rest, cls] of echoes) {
+      const c = el('circle', { cx: x, cy: g.cy, r: g.r, fill: 'none', stroke: g.color, 'stroke-width': w, class: `echo ${cls}` }, svg);
+      c.style.cssText = `--rest:${rest};--ox:${x}px;--oy:${g.cy}px`;
+    }
+    const s = el('circle', { cx: g.cx, cy: g.cy, r: g.r, fill: 'none', stroke: g.color, 'stroke-width': g.sw[0], class: 'src' }, svg);
+    s.style.cssText = `--ox:${g.cx}px;--oy:${g.cy}px`;
+    const h = g.r + g.sw[0] / 2 + 2, k = h * .55;
+    for (const [x, cls] of [[g.cx + g.step, ''], [g.cx + 2 * g.step, 'b2']]) {
+      const vars = `--from:${g.cx + g.r + g.sw[0]}px;--wall:${g.wall}px;--land:${x + g.r + 1}px;--cy:${g.cy}px`;
+      el('path', { d: `M0 ${-h}Q${k} 0 0 ${h}`, fill: 'none', stroke: g.color, 'stroke-width': g.waveW, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', class: `out ${cls}`, style: vars }, svg);
+      el('path', { d: `M0 ${-h}Q${-k} 0 0 ${h}`, fill: 'none', stroke: g.color, 'stroke-width': g.waveW, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', class: `back ${cls}`, style: vars }, svg);
+    }
+  }
+
+  // x-height of Outfit, so the drawn o matches the typed letters.
+  const ctx = document.createElement('canvas').getContext('2d');
+
+  function build() {
+    document.querySelectorAll('.sw').forEach((n) => n.remove());
+    ctx.font = '400 100px Outfit';
+    const xh = ctx.measureText('x').actualBoundingBoxAscent || 50;
+    for (const bg of ['light', 'dark', 'slate']) {
+      const sw = document.createElement('div');
+      sw.className = 'sw ' + bg;
+      sw.innerHTML = '<span class="wm">resum<span class="acc">ech</span></span>';
+      document.body.append(sw);
+      const acc = getComputedStyle(sw).getPropertyValue('--wm-acc').trim();
+      // Wordmark tail: units are 1/100 em, baseline at y=100.
+      const tail = document.createElementNS(NS, 'svg');
+      tail.setAttribute('class', 'tail');
+      tail.setAttribute('viewBox', '0 0 210 125');
+      sw.querySelector('.acc').append(tail);
+      const stroke = 7.4, r = xh / 2 + 1.2 - stroke / 2;
+      drawRebuild(tail, { cx: 4 + r + stroke / 2, cy: 100 - xh / 2, r, wall: 140, w: stroke, waveW: 4, color: acc });
+      // Icon
+      sw.append(makeIcon(bg, 128, false, true));
+    }
+    // Option: the same icon on a page-shaped tile (folded top-right corner).
+    const opt = document.createElement('div');
+    opt.className = 'sw light';
+    opt.innerHTML = '<div style="max-width:420px"><strong>Option: page-corner tile</strong><br><span style="color:#5f6368">The tile gets a folded corner, so the icon reads as a page. The o and the animation stay the same.</span></div>';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:flex-end;gap:14px';
+    row.append(makeIcon('fold', 128, true, true), ...[48, 32, 16].map((n) => makeIcon('fold' + n, n, true, false)),
+      makeIcon('flat48', 48, false, false), makeIcon('flat16', 16, false, false));
+    opt.append(row);
+    document.body.append(opt);
+  }
+
+  // Tile shapes: plain rounded square, or the same with a folded top-right corner.
+  const TILE = 'M15 0H64V49A15 15 0 0 1 49 64H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0Z';
+  const FOLD_TILE = 'M15 0H46L64 18V49A15 15 0 0 1 49 64H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0Z';
+  function makeIcon(id, size, fold, animate) {
+    const icon = document.createElementNS(NS, 'svg');
+    icon.setAttribute('class', 'icon'); icon.setAttribute('width', size); icon.setAttribute('height', size); icon.setAttribute('viewBox', '0 0 64 64');
+    const shape = fold ? FOLD_TILE : TILE;
+    if (!fold) el('rect', { width: 64, height: 64, rx: 15, fill: 'url(#tile)' }, icon);
+    else el('path', { d: shape, fill: 'url(#tile)' }, icon);
+    if (fold) el('path', { d: 'M46 0V13A5 5 0 0 0 51 18H64Z', fill: '#cfe0ff' }, icon);
+    const clip = el('clipPath', { id: 'c' + id }, icon);
+    if (fold) el('path', { d: shape }, clip); else el('rect', { width: 64, height: 64, rx: 15 }, clip);
+    const g = el('g', { 'clip-path': `url(#c${id})` }, icon);
+    if (animate) drawRebuild(g, { cx: 22, cy: fold ? 35 : 32, r: 11.5, wall: 24, w: 6, waveW: 3.2, color: '#fff' });
+    else el('circle', { cx: fold ? 27 : 32, cy: fold ? 35 : 32, r: 12, fill: 'none', stroke: '#fff', 'stroke-width': 6.5 }, g);
+    return icon;
+  }
+  (document.fonts ? document.fonts.load('400 100px Outfit') : Promise.resolve()).then(build, build);
+
+  const pp = document.getElementById('pp');
+  pp.onclick = () => {
+    const paused = document.body.classList.toggle('paused');
+    document.getAnimations().forEach((a) => (paused ? a.pause() : a.play()));
+    pp.textContent = paused ? 'Play' : 'Pause';
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumecho pixel phosphor</title>
+<style>
+  @font-face { font-family:'Departure Mono'; src:url('fonts/DepartureMono-Regular.otf') format('opentype'); font-display:block; }
+  :root { --bg:#04110a; --g:#8cffb2; --g2:#4fae74; --g3:#357a51; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 16px 40px; background:#f7f7f5; color:#1d1f21; font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  h1 { font-size:22px; margin:0 0 4px; } p.lead { color:#5f6368; margin:0 0 16px; max-width:900px; }
+  button { font:inherit; padding:6px 14px; border-radius:8px; border:1px solid #e2e2dd; background:#fff; cursor:pointer; }
+  .stage { max-width:900px; height:250px; border-radius:12px; background:var(--bg); position:relative; overflow:hidden; margin-bottom:14px; }
+  .stage canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .stage::after { content:''; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.45)); }
+  .screen { position:absolute; inset:0; display:flex; align-items:center; justify-content:space-between; padding:0 32px; gap:24px; transform-origin:50% 50%; }
+  .wm { font-family:'Departure Mono', monospace; font-size:54px; line-height:1; color:var(--g); white-space:pre; text-shadow:0 0 6px rgba(140,255,178,.45); }
+  .wm .dim { color:var(--g2); text-shadow:none; }
+  .wm .cur { display:inline-block; width:.55em; height:.92em; background:var(--g); vertical-align:-.1em; box-shadow:0 0 8px rgba(140,255,178,.6); }
+  .icons { display:flex; align-items:flex-end; gap:16px; }
+  svg.px { shape-rendering:crispEdges; filter:drop-shadow(0 0 3px rgba(140,255,178,.35)); }
+  .static { max-width:900px; background:#fff; border:1px solid #e2e2dd; border-radius:12px; padding:16px; }
+  .static h2 { font-size:15px; margin:0 0 8px; }
+  .row { display:flex; align-items:flex-end; gap:14px; padding:12px; border-radius:8px; }
+  .row.dk { background:#202124; } .row.lt { background:#f1f3f4; }
+</style>
+</head>
+<body>
+<h1>Resumecho: pixel phosphor</h1>
+<p class="lead">One colour, CRT green. The screen warms up, matrix rain falls, the word decodes letter by letter, the pixel o prints line by line, and its echo is CRT afterglow: dimmer copies left behind on the phosphor. Then a flicker, and the tube switches off. <button id="pp">Pause</button></p>
+
+<div class="stage"><canvas id="rain"></canvas><div class="screen" id="screen"><span class="wm" id="wm"></span><div class="icons" id="icons"></div></div></div>
+
+<div class="static"><h2>Still icon, real sizes (128, 48, 32, 16) on light and dark toolbars</h2>
+  <div class="row lt" id="lt"></div><div class="row dk" id="dk"></div></div>
+
+<script>
+  // ---- the pixel icon: 16x16 grid, 4 units per cell, viewBox 64 ----
+  const O = ['..####..', '.######.', '###..###', '##....##', '##....##', '###..###', '.######.', '..####..'];
+  const C = { g: '#8cffb2', g2: '#4fae74', g3: '#2f6b47', page: '#0a1d12', edge: '#1f4a31', fold: '#357a51' };
+  // page: 16x16 with notched corners and a folded top-right corner (4 cells)
+  function pageCells() {
+    const cells = [];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const corner = (x === 0 || x === 15) && (y === 0 || y === 15);
+      const fold = x >= 12 && y <= 3 && (x - 12) > y; // cut off by the fold
+      if (!corner && !fold) cells.push([x, y]);
+    }
+    return cells;
+  }
+  const foldCells = [[12, 0], [12, 1], [13, 1], [12, 2], [13, 2], [14, 2], [12, 3], [13, 3], [14, 3], [15, 3]];
+  const oCells = (dx, dy) => O.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x + dx, y + dy]] : [])));
+  // An echo sits behind the copies in front of it: drop its cells that fall on them or inside their hole.
+  const HOLE = [[3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [5, 4], [3, 5], [4, 5]];
+  const behind = (cells, frontXs) => {
+    const covered = new Set(frontXs.flatMap((dx) => [...oCells(dx, 5), ...HOLE.map(([x, y]) => [x + dx, y + 5])]).map(([x, y]) => `${x},${y}`));
+    return cells.filter(([x, y]) => !covered.has(`${x},${y}`));
+  };
+  const rect = ([x, y], fill, extra = '') => `<rect x="${x * 4}" y="${y * 4}" width="4" height="4" fill="${fill}" ${extra}/>`;
+
+  function iconSVG(size, id) {
+    const page = pageCells();
+    const edge = page.filter(([x, y]) => x === 0 || y === 0 || x === 15 || y === 15 || (x >= 11 && y <= 4 && (x - 11) >= y));
+    return `<svg class="px" id="${id || ''}" width="${size}" height="${size}" viewBox="0 0 64 64">
+      <g class="page">${page.map((c) => rect(c, C.page)).join('')}${edge.map((c) => rect(c, C.edge)).join('')}${foldCells.map((c) => rect(c, C.fold)).join('')}</g>
+      <g class="e2">${behind(oCells(7, 5), [1, 4]).map((c) => rect(c, C.g3)).join('')}</g>
+      <g class="e1">${behind(oCells(4, 5), [1]).map((c) => rect(c, C.g2)).join('')}</g>
+      <g class="o">${oCells(1, 5).map((c, i) => rect(c, C.g, `data-row="${c[1]}"`)).join('')}</g>
+    </svg>`;
+  }
+
+  // still sizes
+  for (const id of ['lt', 'dk']) document.getElementById(id).innerHTML = [128, 48, 32, 16].map((n) => iconSVG(n)).join('');
+
+  // ---- animated stage ----
+  document.getElementById('icons').innerHTML = iconSVG(128, 'big') + iconSVG(48, 'mid');
+  const wm = document.getElementById('wm'), screen = document.getElementById('screen');
+  const WORD = 'resumecho';
+  // Mostly letters, digits and symbols, with a pinch of katakana.
+  const LATIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&*+=<>/\\|{}[]?!@^~';
+  const KANA = 'アカサタナハマヤラワ';
+  const rnd = () => (Math.random() < .12 ? KANA[Math.floor(Math.random() * KANA.length)] : LATIN[Math.floor(Math.random() * LATIN.length)]);
+  const T = 7600;
+  let scramble = [], lastScramble = 0;
+  const canvas = document.getElementById('rain'), ctx = canvas.getContext('2d');
+  let cols = [], cw = 14;
+  function sizeCanvas() {
+    canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
+    cols = Array.from({ length: Math.ceil(canvas.width / cw) }, () => ({ y: -Math.random() * canvas.height, v: 2 + Math.random() * 4 }));
+  }
+  sizeCanvas(); addEventListener('resize', sizeCanvas);
+
+  let start = performance.now(), paused = false, pausedAt = 0, lastRain = 0;
+  const seg = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+
+  function frame(now) {
+    if (paused) { requestAnimationFrame(frame); return; }
+    const t = (now - start) % T, p = t / T;
+
+    // CRT on (0-6%), off (88-98%)
+    let sx = 1, sy = 1, br = 1, op = 1;
+    if (p < .06) { const k = seg(p, 0, .06); sy = Math.max(.01, k < .7 ? k / .7 * 1.04 : 1.04 - (k - .7) / .3 * .04); br = 4 - 3 * k; }
+    else if (p > .88) { const k = seg(p, .88, .98); sy = k < .4 ? 1 - k / .4 * .988 : .012; sx = k < .4 ? 1 : 1 - (k - .4) / .6; br = 1 + 4 * k; op = p > .975 ? 0 : 1; }
+    // one stray flicker during the hold
+    if (p > .755 && p < .761) op = .55;
+    screen.style.transform = `scale(${sx}, ${sy})`; screen.style.filter = `brightness(${br})`; screen.style.opacity = op;
+    canvas.style.transform = screen.style.transform; canvas.style.opacity = op;
+
+    // matrix rain: heavy while the word decodes, then thins out
+    const rainK = p < .06 ? 0 : p < .44 ? 1 : p < .56 ? 1 - seg(p, .44, .56) : 0;
+    ctx.fillStyle = 'rgba(4,17,10,.22)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (rainK > 0 && now - lastRain > 45) {
+      lastRain = now;
+      ctx.font = '14px "Departure Mono", monospace';
+      cols.forEach((c, i) => {
+        if (Math.random() > rainK) return;
+        ctx.fillStyle = Math.random() < .1 ? '#c9ffdb' : `rgba(79,174,116,${.35 + Math.random() * .4})`;
+        ctx.fillText(rnd(), i * cw, c.y);
+        c.y += cw; if (c.y > canvas.height + 20) c.y = -Math.random() * 60;
+      });
+    } else if (rainK === 0 && p > .56 && p < .6) ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // the word decodes left to right, slowly (8-44%); scrambled letters change about 12 times a second
+    const dec = seg(p, .08, .44);
+    if (now - lastScramble > 85) { lastScramble = now; scramble = WORD.split('').map(rnd); }
+    let html = '';
+    WORD.split('').forEach((ch, i) => {
+      const lockAt = (i + 1) / WORD.length;
+      if (dec >= lockAt) html += i < 5 ? `<span class="dim">${ch}</span>` : ch;
+      else if (dec > lockAt - .4) html += `<span class="dim">${scramble[i]}</span>`;
+      else html += ' ';
+    });
+    const blink = p > .06 && (Math.floor(t / 420) % 2 === 0);
+    wm.innerHTML = html + (blink ? '<span class="cur"></span>' : '<span class="cur" style="opacity:0"></span>');
+
+    // icons: the o prints row by row (10-24%), then the afterglow echoes blink in (32%, 38%)
+    for (const id of ['big', 'mid']) {
+      const svg = document.getElementById(id);
+      const rows = Math.floor(seg(p, .12, .3) * 9);
+      svg.querySelectorAll('.o rect').forEach((r) => { r.style.opacity = (+r.dataset.row - 5) < rows ? 1 : 0; });
+      const on = (a) => (p < a ? 0 : p < a + .012 ? 1 : p < a + .02 ? 0 : 1);
+      svg.querySelector('.e1').style.opacity = on(.47);
+      svg.querySelector('.e2').style.opacity = on(.53);
+    }
+    requestAnimationFrame(frame);
+  }
+  document.fonts.load('54px "Departure Mono"').then(() => requestAnimationFrame(frame));
+
+  const pp = document.getElementById('pp');
+  pp.onclick = () => {
+    paused = !paused;
+    if (paused) pausedAt = performance.now(); else start += performance.now() - pausedAt;
+    pp.textContent = paused ? 'Play' : 'Pause';
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { paused = true; }
+</script>
+</body>
+</html>

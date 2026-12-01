@@ -1,0 +1,12 @@
+# Real profiles and sync snapshots stay on this machine
+profile/
+*.snapshots.json
+node_modules/
+dist/
+data-src/
+
+# third-party logos: local preview only, not ours to publish
+docs/site/logos/
+
+# Agent handoff briefs: local only
+.scratch/

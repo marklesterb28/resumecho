@@ -1,0 +1,25 @@
+Service Desk Engineer (MSP), Remote
+
+About the role
+Join our managed services team supporting 40 small and mid-sized clients across New Zealand.
+
+What you'll do:
+- Resolve Level 1 and Level 2 tickets in ConnectWise Manage within SLA
+- Administer Microsoft 365, Exchange Online and Entra ID for client tenants
+- Enrol and manage devices with Intune and Autopilot
+- Onboarding and offboarding of client staff
+- Maintain documentation in IT Glue
+- Join the after-hours on-call roster
+
+Requirements:
+- 3+ years of help desk or MSP experience
+- Strong Microsoft 365 and Active Directory skills
+- Experience with an RMM tool (NinjaOne, Datto RMM or similar)
+- PowerShell scripting
+- Networking basics: DNS, DHCP, VPN, firewalls
+- Excellent written communication
+
+Nice to have:
+- MD-102 or AZ-104 certification
+- Experience with SCCM
+- Familiarity with Fortinet firewalls

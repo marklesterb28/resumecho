@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "Resumecho: One Resume for Job Profiles",
+  "short_name": "Resumecho",
+  "version": "0.1.0",
+  "description": "One master resume, synced to your job-site profiles and tailored per job. Local-only: nothing leaves your computer.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "optional_permissions": [
+    "alarms",
+    "notifications"
+  ],
+  "optional_host_permissions": [
+    "*://*.linkedin.com/*",
+    "*://*.indeed.com/*",
+    "*://*.upwork.com/*",
+    "*://*.seek.com.au/*",
+    "*://*.seek.co.nz/*",
+    "*://*.seek.com/*",
+    "*://*.jobstreet.com/*",
+    "*://*.jobsdb.com/*",
+    "*://*.onlinejobs.ph/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ],
+    "type": "module"
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Resumecho: fill this form",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "options_ui": {
+    "page": "app.html",
+    "open_in_tab": true
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "resumecho@buenaobra.net",
+      "strict_min_version": "128.0"
+    }
+  }
+}

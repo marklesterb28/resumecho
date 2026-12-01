@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "resumecho",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/serve.mjs", "8792"],
+      "port": 8792
+    }
+  ]
+}

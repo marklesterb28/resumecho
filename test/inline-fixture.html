@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Inline Fill fixture</title>
+<style>body{font:14px system-ui;margin:24px;max-width:720px} div{margin:10px 0} textarea,input,[contenteditable]{width:100%;border:1px solid #999;padding:6px;min-height:20px} textarea{height:120px}</style>
+</head>
+<body>
+  <!-- A stand-in for a job site's edit form, to check the inline Fill button (extension/inline.js)
+       outside the extension. Serve the repo (node tools/serve.mjs) and open /test/inline-fixture.html.
+       The page fakes the background worker's reply with the sample profile rendered for LinkedIn. -->
+  <form role="search" action="/jobsearch"><input id="jobsearch" type="search" placeholder="Search for a job title"></form>
+  <div role="dialog" aria-modal="true">
+    <h2>Edit intro</h2>
+    <div><label for="hl">Headline</label><input id="hl" type="text" maxlength="220"></div>
+    <div><label for="ab">About</label><textarea id="ab"></textarea></div>
+    <div><label for="misc">Favourite colour</label><input id="misc" type="text"></div>
+  </div>
+  <dialog open id="pos" style="position:static">
+    <div><label for="jt">Job title*</label><input id="jt" type="text"></div>
+    <div><label for="co">Company name*</label><input id="co" type="text"></div>
+    <div><span id="h-label">Highlights, maximum 2,000 characters</span><div id="hi" contenteditable="true" aria-labelledby="h-label"></div></div>
+  </dialog>
+  <!-- For ?run=1: a profile section like LinkedIn's, whose pencils open the role editor. The run
+       bar should spotlight the one for the current step's role (Contoso Retail), not the others. -->
+  <section id="exp"><h3>Experience</h3>
+    <p>IT Support Analyst · Sample MSP <a href="#" aria-label="Edit IT Support Analyst at Sample MSP" onclick="return false">✎</a></p>
+    <p>Service Desk Agent · Contoso Retail <a href="#" id="edit-contoso" aria-label="Edit Service Desk Agent at Contoso Retail" onclick="document.getElementById('pos').hidden=false;return false">✎</a></p>
+    <a href="#" onclick="return false">Show all experiences</a>
+  </section>
+  <button id="open-modal" type="button" onclick="document.getElementById('modal').showModal()">Open modal editor</button>
+  <dialog id="modal">
+    <h2>Edit about (modal)</h2>
+    <div contenteditable="true" role="textbox" aria-label="About" id="m-about" style="min-height:160px"></div>
+    <button type="button" onclick="document.getElementById('modal').close()">Close</button>
+  </dialog>
+  <script type="module">
+    import { render } from '/extension/lib/renderers.js';
+    import { FIELD_FINDERS } from '/extension/lib/sites.js';
+    const profile = await (await fetch('/extension/data/sample-profile.json')).json();
+    const r = render(profile, 'linkedin');
+    window.fakeReply = {
+      ok: true, site: { id: 'linkedin', name: 'LinkedIn' }, mode: new URLSearchParams(location.search).get('mode') || 'fill',
+      fields: r.fields.filter((f) => f.fill).map(({ key, group, label, value, fill, limit, over }) => ({ key, group, label, value, fill, limit, over })),
+      changed: [r.fields.find((f) => f.fill === 'about')?.key],
+      finders: Object.fromEntries(Object.entries(FIELD_FINDERS).map(([t, f]) => [t, f.labels.map((re) => re.source)])),
+    };
+    window.messages = [];
+    window.chrome = { runtime: { sendMessage: async (m) => { window.messages.push(m); return m.type === 'resumecho:fields' ? window.fakeReply : undefined; } } };
+    // Test only: open the button's shadow root so the page can inspect it (the extension keeps it closed).
+    const attach = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (o) { return attach.call(this, { ...o, mode: 'open' }); };
+    window.inputEvents = 0;
+    document.addEventListener('input', () => window.inputEvents++);
+
+    // ?fillers=1: fake password-manager icons at the fields' right edge, to check the ⇄ button
+    // steps aside and does not take their clicks.
+    //   Bitwarden-like: custom element with a closed shadow root, added 200 ms after focus on
+    //   fields labelled Title / Company (Bitwarden's identity fields).
+    //   KeePassXC-like: a plain div added to <body> at once on the Headline field.
+    window.fillerClicks = { bw: 0, kpxc: 0 };
+    if (new URLSearchParams(location.search).get('fillers')) {
+      const at = (el, w = 24) => { const r = el.getBoundingClientRect(); return `position:fixed;left:${r.right - w - 4}px;top:${r.top + (Math.min(r.height, 40) - w) / 2}px;width:${w}px;height:${w}px;z-index:2147483647;`; };
+      document.addEventListener('focusin', (e) => {
+        const t = e.target;
+        const label = t.labels?.[0]?.textContent || '';
+        if (/title|company/i.test(label) && !document.querySelector(`fake-bw-button[data-for="${t.id}"]`)) {
+          setTimeout(() => {
+            const host = document.createElement('fake-bw-button');
+            host.dataset.for = t.id;
+            const sr = attach.call(host, { mode: 'closed' });
+            const b = document.createElement('button');
+            b.style.cssText = at(t) + 'background:#175ddc;border:0;border-radius:4px;';
+            b.title = 'fake Bitwarden';
+            b.onclick = () => window.fillerClicks.bw++;
+            sr.append(b);
+            document.body.append(host);
+          }, 200);
+        }
+        if (t.id === 'hl' && !document.getElementById('kpxc-icon')) {
+          const d = document.createElement('div');
+          d.id = 'kpxc-icon';
+          d.style.cssText = at(t, 20) + 'background:#6cac4d;border-radius:50%;cursor:pointer;';
+          d.onclick = () => window.fillerClicks.kpxc++;
+          document.body.append(d);
+        }
+      }, true);
+    }
+    // ?run=1: a guided run (lib/run.js) in fake storage, already at the Contoso Retail role step,
+    // so the run bar shows. The fake background answers 'resumecho:run' the way background.js does.
+    if (new URLSearchParams(location.search).get('run')) {
+      const { runAction } = await import('/extension/lib/run.js');
+      const mem = { profile, settings: { signedIn: { linkedin: true } }, snapshots: {} };
+      const listeners = [];
+      const io = { get: async (k, f = null) => mem[k] ?? f, set: async (k, v) => { const old = mem[k]; mem[k] = v; for (const l of listeners) l({ [k]: { oldValue: old, newValue: v } }, 'local'); } };
+      await runAction('start', io);
+      while (mem.run.steps[mem.run.index] && !/Contoso/.test(mem.run.steps[mem.run.index].group)) await runAction('skip', io);
+      window.runMem = mem;
+      document.getElementById('pos').hidden = true; // the role editor starts closed
+      window.chrome.storage = { local: { get: async (k) => ({ [k]: mem[k] }) }, onChanged: { addListener: (fn) => listeners.push(fn) } };
+      const send = window.chrome.runtime.sendMessage;
+      window.chrome.runtime.sendMessage = async (m) => (m.type === 'resumecho:run'
+        ? (m.action === 'open' ? (window.opened = (window.opened || 0) + 1, { ok: true }) : { ok: true, ...(await runAction(m.action, io)) })
+        : send(m));
+    }
+    for (const src of ['/extension/lib/fill-core.js', '/extension/inline.js']) {
+      await new Promise((ok, bad) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: bad })));
+    }
+    window.ready = true;
+  </script>
+</body>
+</html>

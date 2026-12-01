@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumecho logo concepts</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1f21; --muted:#5f6368; --line:#e2e2dd; --blue:#1f6feb; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 16px 48px; background:var(--bg); color:var(--ink);
+         font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  p.lead { color:var(--muted); margin:0 0 24px; }
+  .concept { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px; margin:0 auto 20px; max-width:900px; }
+  .concept h2 { margin:0 0 2px; font-size:18px; }
+  .concept p { margin:0 0 16px; color:var(--muted); }
+  .row { display:flex; flex-wrap:wrap; gap:16px; }
+  .swatch { flex:1 1 380px; border-radius:10px; padding:20px; display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
+  .light { background:#f7f7f5; border:1px solid var(--line); }
+  .dark { background:#111315; color:#e8e8e6; }
+  .sizes { display:flex; align-items:flex-end; gap:14px; }
+  .word { font-weight:750; font-size:30px; letter-spacing:-0.02em; display:flex; align-items:center; gap:10px; }
+  .word b { font-weight:750; color:var(--blue); }
+  .dark .word b { color:#4c8dff; }
+  .px16 { image-rendering:pixelated; }
+  .tag { font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<h1>Resumecho: logo concepts</h1>
+<p class="lead">Three directions. Each is shown at 128, 48, 32 and 16 px (toolbar size), plus the wordmark, on light and dark.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- A: Echo sheet. One page, its echo going out. -->
+    <symbol id="a" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#1f6feb"/>
+      <rect x="10" y="13" width="24" height="38" rx="3.5" fill="#fff"/>
+      <rect x="15" y="21" width="14" height="3.4" rx="1.7" fill="#1f6feb"/>
+      <rect x="15" y="28.3" width="10" height="3.4" rx="1.7" fill="#1f6feb" opacity=".55"/>
+      <rect x="15" y="35.6" width="12" height="3.4" rx="1.7" fill="#1f6feb" opacity=".55"/>
+      <g fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round">
+        <path d="M40 25 Q45 32 40 39"/>
+        <path d="M45.5 20 Q53.5 32 45.5 44" opacity=".65"/>
+        <path d="M51 15 Q62 32 51 49" opacity=".35"/>
+      </g>
+    </symbol>
+    <!-- B: Echo R. The letter and two fading echoes. -->
+    <symbol id="b" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#1f6feb"/>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M27 15v34M27 15h9a8.5 8.5 0 0 1 0 17h-9M35 32l9 17" stroke="#fff" stroke-width="3" opacity=".25" transform="translate(8 0)"/>
+        <path d="M27 15v34M27 15h9a8.5 8.5 0 0 1 0 17h-9M35 32l9 17" stroke="#fff" stroke-width="3" opacity=".5" transform="translate(4 0)"/>
+        <path d="M19 15v34M19 15h9a8.5 8.5 0 0 1 0 17h-9M27 32l9 17" stroke="#fff" stroke-width="6.5"/>
+      </g>
+    </symbol>
+    <!-- C: One to many. One resume feeding several sites. -->
+    <symbol id="c" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#14171a"/>
+      <g fill="none" stroke="#4c8dff" stroke-width="2.8" stroke-linecap="round">
+        <path d="M27 32 C35 32 34 16 42 16"/>
+        <path d="M27 32 H42"/>
+        <path d="M27 32 C35 32 34 48 42 48"/>
+      </g>
+      <rect x="9" y="19" width="18" height="26" rx="3.5" fill="#fff"/>
+      <rect x="13" y="25" width="10" height="3" rx="1.5" fill="#1f6feb"/>
+      <rect x="13" y="31" width="7" height="3" rx="1.5" fill="#1f6feb" opacity=".55"/>
+      <rect x="13" y="37" width="9" height="3" rx="1.5" fill="#1f6feb" opacity=".55"/>
+      <rect x="42" y="11" width="13" height="10" rx="3" fill="#4c8dff"/>
+      <rect x="42" y="27" width="13" height="10" rx="3" fill="#4c8dff" opacity=".75"/>
+      <rect x="42" y="43" width="13" height="10" rx="3" fill="#4c8dff" opacity=".5"/>
+    </symbol>
+    <!-- D: Stacked pages. One master, many copies. -->
+    <symbol id="d" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#1f6feb"/>
+      <rect x="26" y="10" width="26" height="34" rx="3.5" fill="#fff" opacity=".3"/>
+      <rect x="20" y="15.5" width="26" height="34" rx="3.5" fill="#fff" opacity=".6"/>
+      <rect x="14" y="21" width="26" height="34" rx="3.5" fill="#fff"/>
+      <rect x="19" y="28" width="16" height="3.4" rx="1.7" fill="#1f6feb"/>
+      <rect x="19" y="35" width="11" height="3.4" rx="1.7" fill="#1f6feb" opacity=".55"/>
+      <rect x="19" y="42" width="13" height="3.4" rx="1.7" fill="#1f6feb" opacity=".55"/>
+    </symbol>
+    <!-- E: Ripple e. A lowercase e sending out rings. -->
+    <symbol id="e" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#1f6feb"/>
+      <g fill="none" stroke="#fff" stroke-linecap="round">
+        <circle cx="32" cy="32" r="22" stroke-width="2.4" opacity=".22"/>
+        <circle cx="32" cy="32" r="16.5" stroke-width="2.6" opacity=".45"/>
+        <path d="M22.5 32.5H41.5A9.5 9.5 0 1 0 38.7 39.3" stroke-width="5.2"/>
+      </g>
+    </symbol>
+    <!-- F: Swap arrows. The same ⇄ glyph as the button on the job sites. -->
+    <symbol id="f" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#1f6feb"/>
+      <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 24H47M39 16l8 8-8 8"/>
+        <path d="M49 40H17M25 32l-8 8 8 8" opacity=".55"/>
+      </g>
+    </symbol>
+    <!-- G: Wave page, in teal. A resume whose body is a signal. -->
+    <symbol id="g" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#0d9488"/>
+      <rect x="14" y="10" width="36" height="44" rx="4.5" fill="#fff"/>
+      <rect x="20" y="17" width="15" height="3.6" rx="1.8" fill="#0d9488"/>
+      <path d="M20 32.5q3-7 6 0t6 0 6 0 6 0" fill="none" stroke="#0d9488" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="20" y="43" width="18" height="3.6" rx="1.8" fill="#0d9488" opacity=".45"/>
+    </symbol>
+    <!-- H: Ripple tile, in navy. An R at the centre of echoing squares. -->
+    <symbol id="h" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#0b1f44"/>
+      <rect x="7" y="7" width="50" height="50" rx="12" fill="none" stroke="#4c8dff" stroke-width="2.2" opacity=".3"/>
+      <rect x="13.5" y="13.5" width="37" height="37" rx="9.5" fill="none" stroke="#4c8dff" stroke-width="2.4" opacity=".6"/>
+      <rect x="20" y="20" width="24" height="24" rx="6.5" fill="#4c8dff"/>
+      <path d="M28 25.5v13M28 25.5h4.5a3.9 3.9 0 0 1 0 7.8H28M32 33.3l4.2 5.2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<template id="tpl">
+  <div class="row">
+    <div class="swatch light">
+      <div class="sizes"><svg width="128" height="128"><use/></svg><svg width="48" height="48"><use/></svg><svg width="32" height="32"><use/></svg><svg width="16" height="16"><use/></svg></div>
+      <div class="word"><svg width="36" height="36"><use/></svg><span>Resum<b>echo</b></span></div>
+    </div>
+    <div class="swatch dark">
+      <div class="sizes"><svg width="128" height="128"><use/></svg><svg width="48" height="48"><use/></svg><svg width="32" height="32"><use/></svg><svg width="16" height="16"><use/></svg></div>
+      <div class="word"><svg width="36" height="36"><use/></svg><span>Resum<b>echo</b></span></div>
+    </div>
+  </div>
+</template>
+
+<section class="concept" data-id="a">
+  <h2>A · Echo sheet</h2>
+  <p>A resume page with its echo rippling out. Says "one resume, sent everywhere" and plays on the name.</p>
+</section>
+<section class="concept" data-id="b">
+  <h2>B · Echo R</h2>
+  <p>A bold R with two fading echoes behind it. Simplest and most "brand"; reads well tiny.</p>
+</section>
+<section class="concept" data-id="c">
+  <h2>C · One to many</h2>
+  <p>One page feeding three site tiles. Most literal about what it does; dark tile stands out in the toolbar.</p>
+</section>
+<section class="concept" data-id="d">
+  <h2>D · Stacked pages</h2>
+  <p>One master page with fading copies behind it. Clean and calm; reads as "documents" even at 16 px.</p>
+</section>
+<section class="concept" data-id="e">
+  <h2>E · Ripple e</h2>
+  <p>A lowercase e (for echo) sending out rings. Abstract, friendly, works as an app icon on its own.</p>
+</section>
+<section class="concept" data-id="f">
+  <h2>F · Swap arrows</h2>
+  <p>The ⇄ glyph people already see in the job-site fields, made into the logo. Strongest link between the logo and the product.</p>
+</section>
+<section class="concept" data-id="g">
+  <h2>G · Wave page (teal)</h2>
+  <p>A resume whose body is a sound wave. A different colour, to set it apart from LinkedIn-style blues.</p>
+</section>
+<section class="concept" data-id="h">
+  <h2>H · Ripple tile (navy)</h2>
+  <p>A small R at the centre of echoing rounded squares. Most "app store" looking; deep navy reads as trustworthy.</p>
+</section>
+
+<script>
+  for (const s of document.querySelectorAll('.concept')) {
+    const n = document.getElementById('tpl').content.cloneNode(true);
+    n.querySelectorAll('use').forEach((u) => u.setAttribute('href', '#' + s.dataset.id));
+    s.append(n);
+  }
+</script>
+</body>
+</html>

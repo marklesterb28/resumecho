@@ -1,0 +1,14 @@
+{
+  "name": "resumecho",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One master resume, synced to your job-site profiles, tailored per job. Local-only, no AI needed.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "bin": { "resumecho": "bin/resumecho.mjs" },
+  "scripts": {
+    "test": "node --test",
+    "serve": "node tools/serve.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

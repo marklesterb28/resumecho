@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumecho icon colours</title>
+<style>
+  body { margin:0; padding:24px 16px; background:#f7f7f5; color:#1d1f21; font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  h1 { font-size:22px; margin:0 0 4px; } p.lead { color:#5f6368; margin:0 0 20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px; max-width:900px; }
+  .card { background:#fff; border:1px solid #e2e2dd; border-radius:12px; padding:16px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  .row { display:flex; align-items:flex-end; gap:10px; padding:10px; border-radius:8px; }
+  .row.dk { background:#202124; margin-top:6px; }
+</style>
+</head>
+<body>
+<h1>Icon: away from Outlook</h1>
+<p class="lead">Page corner kept. The echo trail is back in the icon (the o plus two fading copies), and the colour moves off Microsoft blue. 128, 48, 32, 16 px; light and dark toolbars.</p>
+<div class="grid" id="g"></div>
+<script>
+  const opts = [
+    ['A · Slate + blue echo', '#4a5963', '#2f3a41', '#c9d3d9', '#ffffff', '#7fb0ff'],
+    ['B · Teal', '#14b8a6', '#0d8f80', '#b9f0e8', '#ffffff', '#ffffff'],
+    ['C · Indigo', '#6d5efc', '#4b3fd6', '#d9d4ff', '#ffffff', '#ffffff'],
+    ['D · Coral', '#ff7a59', '#e0532f', '#ffd8cc', '#ffffff', '#ffffff'],
+    ['E · Ink + teal echo', '#26303a', '#151b21', '#bfe9e3', '#ffffff', '#2dd4bf'],
+    ['F · Blue, with echo', '#3b82ff', '#1a5fd6', '#cfe0ff', '#ffffff', '#ffffff'],
+  ];
+  const svg = ([, top, bottom, fold, o, echo], n, i) => `
+    <svg width="${n}" height="${n}" viewBox="0 0 64 64">
+      <defs><linearGradient id="t${i}${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>
+      <path d="M15 0H46L64 18V49A15 15 0 0 1 49 64H15A15 15 0 0 1 0 49V15A15 15 0 0 1 15 0Z" fill="url(#t${i}${n})"/>
+      <path d="M46 0V13A5 5 0 0 0 51 18H64Z" fill="${fold}"/>
+      <circle cx="40" cy="36" r="10.5" fill="none" stroke="${echo}" stroke-width="2" opacity=".4"/>
+      <circle cx="32.5" cy="36" r="10.5" fill="none" stroke="${echo}" stroke-width="3.2" opacity=".7"/>
+      <circle cx="24" cy="36" r="10.5" fill="none" stroke="${o}" stroke-width="5.6"/>
+    </svg>`;
+  document.getElementById('g').innerHTML = opts.map((o, i) =>
+    `<div class="card"><h2>${o[0]}</h2><div class="row">${[128, 48, 32, 16].map((n) => svg(o, n, i)).join('')}</div>
+     <div class="row dk">${[48, 32, 16].map((n) => svg(o, n, i + 'd')).join('')}</div></div>`).join('');
+</script>
+</body>
+</html>

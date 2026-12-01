@@ -1,0 +1,44 @@
+{
+  "basics": {
+    "name": "Alex Rivera",
+    "label": "IT Support Analyst · Microsoft 365 · Service Desk",
+    "email": "alex.rivera@example.com",
+    "url": "https://example.com",
+    "summary": "IT support analyst with 5 years on service desks. I handle Microsoft 365 and Active Directory accounts, look after Windows and macOS laptops, and write knowledge-base articles that cut repeat tickets.",
+    "location": { "city": "Auckland", "countryCode": "NZ" },
+    "profiles": [{ "network": "LinkedIn", "username": "alex-rivera-example", "url": "https://www.linkedin.com/in/alex-rivera-example" }]
+  },
+  "work": [
+    {
+      "name": "Example Health (contracted through Sample MSP)", "position": "IT Support Analyst", "location": "Remote",
+      "startDate": "2023-03",
+      "highlights": [
+        "Resolve 40 tickets a week across Microsoft 365, Intune and Windows 11.",
+        "Responsible for onboarding and offboarding for 300 staff.",
+        "Wrote 25 knowledge-base articles in ServiceNow."
+      ],
+      "x-sites": { "linkedin": { "name": "Sample MSP", "firstLine": "Client: Example Health." } }
+    },
+    {
+      "name": "Contoso Retail", "position": "Service Desk Agent", "location": "Wellington",
+      "startDate": "2021-01", "endDate": "2023-02",
+      "highlights": [
+        "Helped with password resets and MFA enrolment by phone and chat.",
+        "I trained new agents on the ticketing process."
+      ]
+    }
+  ],
+  "skills": [
+    { "name": "Microsoft 365", "keywords": ["Exchange Online", "Teams", "Entra ID", "Intune"] },
+    { "name": "Service desk", "keywords": ["ServiceNow", "Active Directory", "Windows 11", "macOS"] }
+  ],
+  "certificates": [
+    { "name": "Microsoft 365 Certified: Fundamentals (MS-900)", "issuer": "Microsoft", "date": "2024-05", "url": "https://learn.microsoft.com/example" }
+  ],
+  "projects": [
+    { "name": "Home lab", "url": "https://example.com/lab", "description": "Proxmox host with Docker Compose services and nightly backups." }
+  ],
+  "education": [{ "institution": "Example Polytechnic", "area": "Information Technology", "studyType": "Diploma", "startDate": "2018", "endDate": "2020" }],
+  "languages": [{ "language": "English", "fluency": "Native or Bilingual" }],
+  "x-resumecho": { "sites": { "upwork": { "headline": "IT Support Analyst | Microsoft 365 & Service Desk" } } }
+}

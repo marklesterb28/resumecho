@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>resumecho · one resume, every job site</title>
+<meta name="description" content="Keep one master resume on your own computer and push it to LinkedIn, Indeed, Upwork, SEEK, Jobstreet, Jobsdb and OnlineJobs.ph. Local-only, free, no AI needed.">
+<link rel="icon" href="icon.svg">
+<style>
+  @font-face { font-family:'Departure Mono'; src:url('../brand/fonts/DepartureMono-Regular.otf') format('opentype'); font-display:swap; }
+  :root { --bg:#04110a; --panel:#0a1d12; --ink:#d9f7e4; --muted:#86b898; --line:#1f4a31; --g:#8cffb2; --g2:#4fae74; --amber:#ffb02e;
+          --pixel:'Departure Mono', ui-monospace, monospace; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, "Segoe UI", sans-serif; }
+  body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:50; background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+  a { color:var(--g); }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 20px; }
+  h2 { font-family:var(--pixel); font-weight:400; color:var(--g); font-size:30px; margin:0 0 8px; text-shadow:0 0 8px rgba(140,255,178,.35); }
+  h2::before { content:'> '; color:var(--g2); }
+  h3 { font-family:var(--pixel); font-weight:400; color:var(--g); font-size:19px; margin:0 0 6px; }
+  .lead { color:var(--muted); max-width:62ch; margin:0 0 28px; }
+  section { padding:72px 0; border-top:1px solid var(--line); }
+
+  /* nav */
+  nav { position:sticky; top:0; z-index:60; background:rgba(4,17,10,.85); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; align-items:center; gap:22px; height:56px; }
+  .brand { display:flex; align-items:center; gap:10px; font-family:var(--pixel); font-size:21px; color:var(--g2); text-decoration:none; }
+  .brand b { font-weight:400; color:var(--g); }
+  .brand img { width:26px; height:26px; image-rendering:pixelated; }
+  nav .links { margin-left:auto; display:flex; gap:18px; font-family:var(--pixel); font-size:15px; }
+  nav .links a { color:var(--muted); text-decoration:none; } nav .links a:hover { color:var(--g); }
+  @media (max-width:640px) { nav .links { display:none; } }
+
+  /* hero */
+  .hero { position:relative; height:min(86vh, 720px); min-height:520px; overflow:hidden; border-bottom:1px solid var(--line);
+          background:radial-gradient(ellipse at 50% 45%, #0b2416 0%, #04110a 70%); }
+  .hero canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .hero::after { content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.55)); }
+  .screen { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; text-align:center; padding:0 20px; transform-origin:50% 50%; z-index:1; }
+  #heroIcon { width:150px; height:150px; filter:drop-shadow(0 0 14px rgba(140,255,178,.35)); }
+  .wm { font-family:var(--pixel); font-size:clamp(44px, 9vw, 96px); line-height:1; color:var(--g); white-space:pre; text-shadow:0 0 10px rgba(140,255,178,.45); min-height:1em; }
+  .wm .dim { color:var(--g2); text-shadow:none; }
+  .wm .cur { display:inline-block; width:.55em; height:.9em; background:var(--g); vertical-align:-.08em; box-shadow:0 0 10px rgba(140,255,178,.6); }
+  .tag { font-family:var(--pixel); font-size:clamp(15px, 2.4vw, 21px); color:var(--muted); min-height:1.6em; }
+  .tag span { color:var(--g); }
+  .cta { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; opacity:0; transition:opacity .6s; }
+  .cta.on { opacity:1; }
+  .btn { font-family:var(--pixel); font-size:16px; padding:10px 18px; border-radius:6px; text-decoration:none; border:1px solid var(--g2); color:var(--ink); background:rgba(10,29,18,.8); }
+  .btn.primary { background:var(--g); color:#04110a; border-color:var(--g); box-shadow:0 0 14px rgba(140,255,178,.35); }
+  .btn:hover { border-color:var(--g); }
+  .replay { position:absolute; right:16px; bottom:14px; z-index:2; font-family:var(--pixel); font-size:13px; background:none; border:1px solid var(--line); color:var(--muted); border-radius:6px; padding:4px 10px; cursor:pointer; }
+
+  /* badges */
+  .badges { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 6px; }
+  .badge { font-family:var(--pixel); font-size:13px; border:1px solid var(--line); border-radius:4px; overflow:hidden; display:inline-flex; }
+  .badge span { padding:2px 8px; } .badge span:first-child { background:var(--panel); color:var(--muted); } .badge span:last-child { background:#12301f; color:var(--g); }
+
+  /* sites */
+  .sites { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
+  .site { display:flex; flex-direction:column; gap:10px; padding:14px; border:1px solid var(--line); border-radius:8px; background:var(--panel); text-decoration:none; color:var(--ink); transition:border-color .15s, box-shadow .15s; }
+  .site:hover { border-color:var(--g2); box-shadow:0 0 12px rgba(140,255,178,.15); }
+  .site .logo { position:relative; z-index:51; height:44px; display:flex; align-items:center; justify-content:center; background:#fff; border-radius:5px; padding:8px 12px; }
+  .site .logo img { max-height:28px; max-width:100%; }
+  .site .logo .ph { font:600 15px system-ui, sans-serif; color:#333; }
+  .site .meta { display:flex; justify-content:space-between; align-items:center; font-family:var(--pixel); font-size:13px; }
+  .site .mode { color:var(--g); } .site .mode.copy { color:var(--amber); }
+  .site .note { font-size:13px; color:var(--muted); line-height:1.45; }
+  .site.more { border-style:dashed; align-items:center; justify-content:center; color:var(--muted); font-family:var(--pixel); text-align:center; min-height:150px; }
+
+  /* features */
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; }
+  .card { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:18px; }
+  .card p { margin:0; color:var(--muted); font-size:15px; }
+  .card .k { font-family:var(--pixel); color:var(--g2); font-size:13px; margin-bottom:6px; display:block; }
+
+  /* steps */
+  ol.steps { list-style:none; counter-reset:s; padding:0; margin:0; display:grid; gap:12px; }
+  ol.steps li { counter-increment:s; display:flex; gap:14px; align-items:flex-start; border:1px solid var(--line); border-radius:8px; padding:14px 16px; background:var(--panel); }
+  ol.steps li::before { content:counter(s, decimal-leading-zero); font-family:var(--pixel); color:var(--g); font-size:22px; line-height:1.2; }
+  ol.steps strong { color:var(--ink); }
+
+  /* shots */
+  .shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; }
+  figure { margin:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--panel); }
+  figure img { display:block; width:100%; height:auto; }
+  figcaption { padding:10px 14px; font-size:14px; color:var(--muted); }
+  figcaption b { font-family:var(--pixel); font-weight:400; color:var(--g); }
+
+  /* terminal */
+  pre.term { background:#020a06; border:1px solid var(--line); border-radius:8px; padding:16px 18px; overflow:auto; font:14px/1.6 var(--pixel); color:var(--ink); margin:0; }
+  pre.term .p { color:var(--g2); } pre.term .c { color:var(--muted); }
+
+  footer { padding:40px 0 60px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+  footer .wrap { display:flex; flex-wrap:wrap; gap:12px 28px; align-items:center; }
+
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="brand" href="#top"><img src="icon.svg" alt=""> <span>resum<b>echo</b></span></a>
+  <div class="links"><a href="#sites">sites</a><a href="#how">how</a><a href="#privacy">privacy</a><a href="#install">install</a><a href="#support">support</a><a href="privacy.html">privacy policy</a></div>
+</div></nav>
+
+<header class="hero" id="top">
+  <canvas id="rain"></canvas>
+  <div class="screen" id="screen">
+    <svg id="heroIcon" viewBox="0 0 64 64" shape-rendering="crispEdges" aria-hidden="true"></svg>
+    <div class="wm" id="wm" aria-label="resumecho"></div>
+    <div class="tag" id="tag"></div>
+    <div class="cta" id="cta"><a class="btn primary" href="#install">Get it free</a><a class="btn" href="#how">How it works</a></div>
+  </div>
+  <button class="replay" id="replay" type="button">↻ replay</button>
+</header>
+
+<section><div class="wrap">
+  <div class="badges">
+    <span class="badge"><span>network</span><span>local only</span></span>
+    <span class="badge"><span>telemetry</span><span>none</span></span>
+    <span class="badge"><span>AI</span><span>not needed</span></span>
+    <span class="badge"><span>saves for you</span><span>never</span></span>
+    <span class="badge"><span>price</span><span>free</span></span>
+    <span class="badge"><span>licence</span><span>AGPL-3.0</span></span>
+  </div>
+  <h2>One resume. Every job site.</h2>
+  <p class="lead">Keep a single master resume on your own computer. Resumecho turns it into each site's version, in the shape and limits that site accepts, and fills it in for you, one click at a time. You check it and press Save.</p>
+  <div class="grid3">
+    <div class="card"><span class="k">01 · your profile</span><h3>One master copy</h3><p>Import a PDF, Word file or LinkedIn export. Rules on your computer read it; you check every field before anything is saved.</p></div>
+    <div class="card"><span class="k">02 · syncing</span><h3>Fill, never save</h3><p>A small button inside each site's own fields fills one field or the whole form. Every fill can be undone, and you press Save.</p></div>
+    <div class="card"><span class="k">03 · tailoring</span><h3>Advice without AI</h3><p>Match yourself against a job ad, get a tailored version, and plain advice on common resume mistakes. No account, no model.</p></div>
+  </div>
+</div></section>
+
+<section id="sites"><div class="wrap">
+  <h2>Works with</h2>
+  <p class="lead">Each site gets its own version: Upwork's 70-character title, LinkedIn's 2,600-character About, bullets as real lists on Indeed. More sites are on the way.</p>
+  <div class="sites" id="siteGrid"></div>
+  <p class="lead" style="margin-top:18px;font-size:13px">Site names are trademarks of their owners, used only to say which sites Resumecho works with. Resumecho is not affiliated with or endorsed by them.</p>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="lead">The guided run walks you through every site with changes, one edit form at a time.</p>
+  <ol class="steps">
+    <li><div><strong>Tick the sites you are signed in to</strong> on the Sync tab, then press Start guided run.</div></li>
+    <li><div><strong>The page dims and the button to click lights up</strong> with "Click here". Open the form.</div></li>
+    <li><div><strong>Press Fill this form.</strong> Resumecho works out which role the form is for and fills every field it knows.</div></li>
+    <li><div><strong>Check it, press Save on the site, then Saved.</strong> It moves on to the next form. Skip leaves one for next time.</div></li>
+  </ol>
+</div></section>
+
+<section id="privacy"><div class="wrap">
+  <h2>Paranoid by design</h2>
+  <p class="lead">Your resume is the most personal document you have. It stays with you.</p>
+  <div class="grid3">
+    <div class="card"><span class="k">no server</span><h3>Nothing leaves</h3><p>No account, no telemetry. Your data lives in the extension's local storage and in files you export.</p></div>
+    <div class="card"><span class="k">per site</span><h3>You give access</h3><p>No site access until you click or switch a site on. Take it back any time.</p></div>
+    <div class="card"><span class="k">sealed</span><h3>Pages can't peek</h3><p>The button and menu live in a closed shadow root the page cannot read. Never on password or card fields.</p></div>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Install</h2>
+  <p class="lead">Chrome, Edge or Firefox 128+. Free, open source.</p>
+  <pre class="term"><span class="c"># Chrome or Edge</span>
+<span class="p">1</span> open chrome://extensions  <span class="c">(or edge://extensions)</span>
+<span class="p">2</span> turn on Developer mode
+<span class="p">3</span> Load unpacked → pick the extension folder
+<span class="p">4</span> click the toolbar button → Open app → import your resume
+
+<span class="c"># Firefox 128+</span>
+<span class="p">1</span> about:debugging → This Firefox → Load Temporary Add-on → extension/manifest.json</pre>
+</div></section>
+
+<section id="support"><div class="wrap">
+<h2>Support</h2>
+<p class="lead">Resumecho is free and open source, made by one person. Bug reports, ideas and donations all help it move forward.</p>
+<div class="cta"><a class="btn primary" href="https://github.com/marklesterb28/resumecho">Source on GitHub</a><a class="btn" href="https://github.com/marklesterb28/resumecho/issues">Report a bug or idea</a><a class="btn" href="https://ko-fi.com/marklesterb28">Support on Ko-fi</a><a class="btn" href="https://github.com/sponsors/marklesterb28">Sponsor on GitHub</a></div>
+</div></section>
+
+<footer><div class="wrap">
+  <a class="brand" href="#top"><img src="icon.svg" alt=""> <span>resum<b>echo</b></span></a>
+  <a href="privacy.html">Privacy policy</a><span>AGPL-3.0 · local-only · made in the Philippines</span>
+  <span>Font: Departure Mono (SIL OFL)</span>
+</div></footer>
+
+<script>
+  // ---------- job sites: add a site here and it shows up ----------
+  // logo: path to the site's official logo file (unchanged), or null for a text placeholder
+  const SITES = [
+    { name: 'LinkedIn', url: 'https://www.linkedin.com', logo: null, mode: 'fill', note: 'Headline, About, roles with bullets kept one per line, projects.' },
+    { name: 'Indeed', url: 'https://www.indeed.com', logo: null, mode: 'fill', note: 'Descriptions as real bullet lists; projects in Additional Info.' },
+    { name: 'Upwork', url: 'https://www.upwork.com', logo: null, mode: 'fill', note: 'No links in the overview; City takes a place only.' },
+    { name: 'SEEK', url: 'https://www.seek.com.au', logo: null, mode: 'fill', note: 'One profile across SEEK, Jobstreet and Jobsdb.' },
+    { name: 'Jobstreet', url: 'https://www.jobstreet.com', logo: null, mode: 'fill', note: 'Same-named roles told apart by company.' },
+    { name: 'Jobsdb', url: 'https://www.jobsdb.com', logo: null, mode: 'fill', note: 'Shares the SEEK profile.' },
+    { name: 'OnlineJobs.ph', url: 'https://www.onlinejobs.ph', logo: null, mode: 'copy', note: 'Copy-only, as its terms ask. One description with your experience.' },
+  ];
+  document.getElementById('siteGrid').innerHTML = SITES.map((s) => `
+    <a class="site" href="${s.url}" target="_blank" rel="noopener">
+      <div class="logo">${s.logo ? `<img src="${s.logo}" alt="${s.name}">` : `<span class="ph">${s.name}</span>`}</div>
+      <div class="meta"><span>${s.name}</span><span class="mode ${s.mode}">${s.mode === 'fill' ? 'fill' : 'copy'}</span></div>
+      <div class="note">${s.note}</div>
+    </a>`).join('') + '<div class="site more">+ more sites<br>coming</div>';
+
+  // ---------- hero icon (same pixels as extension/icons/icon.svg) ----------
+  const O = ['..####..', '.######.', '###..###', '##....##', '##....##', '###..###', '.######.', '..####..'];
+  const HOLE = [[3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [5, 4], [3, 5], [4, 5]];
+  const oCells = (dx, dy) => O.flatMap((r, y) => [...r].flatMap((c, x) => (c === '#' ? [[x + dx, y + dy]] : [])));
+  const behind = (cells, fronts) => { const cov = new Set(fronts.flatMap((dx) => [...oCells(dx, 5), ...HOLE.map(([x, y]) => [x + dx, y + 5])]).map(([x, y]) => x + ',' + y)); return cells.filter(([x, y]) => !cov.has(x + ',' + y)); };
+  const page = [], edge = [];
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    if (((x === 0 || x === 15) && (y === 0 || y === 15)) || (x >= 12 && y <= 3 && x - 12 > y)) continue;
+    page.push([x, y]); if (x === 0 || y === 0 || x === 15 || y === 15 || (x >= 11 && y <= 4 && x - 11 >= y)) edge.push([x, y]);
+  }
+  const fold = [[12, 0], [12, 1], [13, 1], [12, 2], [13, 2], [14, 2], [12, 3], [13, 3], [14, 3], [15, 3]];
+  const rects = (cells, fill, attr = () => '') => cells.map((c) => `<rect x="${c[0] * 4}" y="${c[1] * 4}" width="4" height="4" fill="${fill}" ${attr(c)}/>`).join('');
+  const icon = document.getElementById('heroIcon');
+  icon.innerHTML = rects(page, '#0a1d12') + rects(edge, '#1f4a31') + rects(fold, '#357a51')
+    + `<g id="e2">${rects(behind(oCells(7, 5), [1, 4]), '#2f6b47')}</g><g id="e1">${rects(behind(oCells(4, 5), [1]), '#4fae74')}</g>`
+    + `<g id="o">${rects(oCells(1, 5), '#8cffb2', (c) => `data-row="${c[1] - 5}"`)}</g>`;
+
+  // ---------- hero animation: plays once, then holds (replay button) ----------
+  const WORD = 'resumecho', TAG = 'one resume <span>›</span> every job site <span>·</span> local-only <span>·</span> no AI needed';
+  const TAG_TEXT = TAG.replace(/<[^>]+>/g, '');
+  const LATIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#$%&*+=<>/\\|{}[]?!@^~', KANA = 'アカサタナハマヤラワ';
+  const rnd = () => (Math.random() < .12 ? KANA[Math.floor(Math.random() * KANA.length)] : LATIN[Math.floor(Math.random() * LATIN.length)]);
+  const D = 7000; // ms until it settles
+  const screen = document.getElementById('screen'), wm = document.getElementById('wm'), tag = document.getElementById('tag'), cta = document.getElementById('cta');
+  const canvas = document.getElementById('rain'), ctx = canvas.getContext('2d'); let cols = [], cw = 16;
+  function sizeCanvas() { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; cols = Array.from({ length: Math.ceil(canvas.width / cw) }, () => ({ y: -Math.random() * canvas.height })); }
+  sizeCanvas(); addEventListener('resize', sizeCanvas);
+  const seg = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  let start, lastRain = 0, lastScr = 0, scr = [], raf;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function frame(now) {
+    const t = now - start, p = Math.min(1, t / D);
+    // CRT warm-up
+    if (p < .07) { const k = seg(p, 0, .07); screen.style.transform = `scale(1, ${Math.max(.01, k < .7 ? k / .7 * 1.04 : 1.04 - (k - .7) / .3 * .04)})`; screen.style.filter = `brightness(${4 - 3 * k})`; }
+    else { screen.style.transform = ''; screen.style.filter = ''; }
+    // rain: heavy during decode, then a slow drizzle that keeps going
+    const rainK = p < .05 ? 0 : p < .45 ? .9 : Math.max(.05, .9 - seg(p, .45, .7) * .85);
+    ctx.fillStyle = 'rgba(4,17,10,.2)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (now - lastRain > 55) {
+      lastRain = now; ctx.font = '15px "Departure Mono", monospace';
+      cols.forEach((c, i) => { if (Math.random() > rainK) return; ctx.fillStyle = Math.random() < .08 ? '#c9ffdb' : `rgba(79,174,116,${.25 + Math.random() * .35})`; ctx.fillText(rnd(), i * cw, c.y); c.y += cw; if (c.y > canvas.height + 20) c.y = -Math.random() * 80; });
+    }
+    // word decodes slowly
+    const dec = seg(p, .08, .46);
+    if (now - lastScr > 85) { lastScr = now; scr = WORD.split('').map(rnd); }
+    let html = '';
+    WORD.split('').forEach((ch, i) => { const at = (i + 1) / WORD.length; html += dec >= at ? (i < 5 ? `<span class="dim">${ch}</span>` : ch) : dec > at - .4 ? `<span class="dim">${scr[i]}</span>` : ' '; });
+    const blink = Math.floor(t / 450) % 2 === 0;
+    wm.innerHTML = html + `<span class="cur" style="opacity:${p > .06 && blink ? 1 : 0}"></span>`;
+    // icon prints row by row, then afterglow echoes blink in
+    const rows = Math.floor(seg(p, .12, .32) * 9);
+    icon.querySelectorAll('#o rect').forEach((r) => { r.style.opacity = +r.dataset.row < rows ? 1 : 0; });
+    const on = (a) => (p < a ? 0 : p < a + .012 ? 1 : p < a + .02 ? 0 : 1);
+    icon.querySelector('#e1').style.opacity = on(.5); icon.querySelector('#e2').style.opacity = on(.56);
+    // tagline types out, then the buttons appear
+    const n = Math.floor(seg(p, .6, .85) * TAG_TEXT.length);
+    let shown = 0, out = '';
+    for (const part of TAG.split(/(<[^>]+>[^<]*<\/span>)/)) {
+      const plain = part.replace(/<[^>]+>/g, '');
+      if (shown + plain.length <= n) { out += part; shown += plain.length; } else { const k = n - shown; if (k > 0) out += part.startsWith('<') ? part : plain.slice(0, k); break; }
+    }
+    tag.innerHTML = out;
+    cta.classList.toggle('on', p > .86);
+    raf = requestAnimationFrame(frame);
+  }
+  function play() { cancelAnimationFrame(raf); ctx.clearRect(0, 0, canvas.width, canvas.height); start = performance.now(); raf = requestAnimationFrame(frame); }
+  function still() { wm.innerHTML = '<span class="dim">resum</span>echo<span class="cur"></span>'; tag.innerHTML = TAG; cta.classList.add('on'); }
+  document.getElementById('replay').onclick = () => (reduced ? still() : play());
+  if (reduced) still(); else document.fonts.load('40px "Departure Mono"').then(play, play);
+</script>
+</body>
+</html>
