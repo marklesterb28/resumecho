@@ -1,6 +1,7 @@
 // The Applications tab: list or board, filters, add/edit form, CSV/JSON export.
 // Data and rules live in lib/applications.js; this file only draws and calls it.
 import { h, toast, chip } from './ui.js';
+import { emptyState } from './checklist.js';
 import * as A from './lib/applications.js';
 import { prefillFromAd } from './lib/ad-prefill.js';
 import { reminderPanel } from './reminders-ui.js';
@@ -49,8 +50,8 @@ async function paint(ctx, draw) {
     ...(view.editing ? [form(ctx, draw)] : []),
     ...(view.importing ? [importPanel({ state: view.state, onDone: async (next) => { view.importing = false; if (next) await commit(next, draw); else draw(); } })] : []),
     items.length ? (view.mode === 'board' ? board(ctx, draw) : list(ctx, draw))
-      : h('div', { class: 'panel empty' }, h('h3', { style: 'margin-top:0' }, 'No applications yet'),
-        h('p', {}, 'This is your list of jobs you applied for, with dates and reminders to follow up. Press "Add application" above to add your first one.')),
+      : emptyState('No applications yet',
+        'This is your list of jobs you applied for, with dates and reminders to follow up. Press "Add application" above to add your first one.'),
   );
 }
 

@@ -70,11 +70,9 @@ function showTab(name) {
   if (!TABS[name]) name = 'sync';
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
   for (const sec of document.querySelectorAll('.tab')) sec.hidden = sec.id !== `tab-${name}`;
-  if (!S.profile && name !== 'profile' && name !== 'about' && name !== 'applications') { drawTour(); drawChecklist(); return drawNoProfile(name); }
-  if (name === 'profile' && !S.settings.profileReviewed) { S.settings.profileReviewed = true; save('settings'); }
+  if (!S.profile && name !== 'profile' && name !== 'about' && name !== 'applications') { drawChrome(); return drawNoProfile(name); }
   TABS[name]();
-  drawTour();
-  drawChecklist();
+  drawChrome();
   if (S.flash) {
     const msg = S.flash;
     S.flash = null;
@@ -85,10 +83,16 @@ function showTab(name) {
 
 // ---- guided tour (after "Try the sample profile") ------------------------------------
 
+// The two bars above the tabs. Drawing them never changes any saved setting.
+function drawChrome() {
+  drawTour();
+  drawChecklist();
+}
+
 function drawTour() {
   const box = document.getElementById('tour');
   box.replaceChildren();
-  const bar = S.profile ? tourBar(S.tour, { onNext: () => goTour(nextStep(S.tour)), onBack: () => goTour(prevStep(S.tour)), onClose: () => goTour(null) }) : null;
+  const bar = S.profile ? tourBar(S.tour, { onNext: () => goTour(nextStep(S.tour)), onBack: () => goTour(prevStep(S.tour)), onClose: closeTour }) : null;
   if (bar) box.append(bar);
 }
 
@@ -96,20 +100,38 @@ function drawChecklist() {
   const box = document.getElementById('checklist');
   box.replaceChildren();
   const bar = checklistBar(checklist({ profile: S.profile, settings: S.settings, snapshots: S.snapshots }), {
-    onGo: () => {},
     onClose: async () => { S.settings.checklistDismissed = true; await save('settings'); drawChecklist(); },
   });
   if (bar) box.append(bar);
 }
 
-async function goTour(step) {
+// Closing (or finishing) the tour: remember it was seen so it does not start again by itself.
+async function closeTour() {
+  S.tour = null;
+  if (!S.settings.tourSeen) { S.settings.tourSeen = true; await save('settings'); }
+  drawTour();
+}
+
+// Move the tour to a step, going to that step's tab.
+function goTour(step) {
+  if (step === null) return closeTour();
   S.tour = step;
-  if (step === null) {
-    if (!S.settings.tourSeen) { S.settings.tourSeen = true; await save('settings'); }
-    return drawTour();
-  }
   const tab = tourView(step).tab;
   if (location.hash.slice(1) === tab) showTab(tab); else location.hash = tab;
+}
+
+// The user has looked over their profile: tick that checklist item.
+async function markReviewed() {
+  if (S.settings.profileReviewed) return;
+  S.settings.profileReviewed = true;
+  await save('settings');
+}
+
+// Sample job ad, used by the Tailor tab and the tour.
+async function trySampleAd() {
+  S.ad = await (await fetch('data/sample-job-ad.txt')).text();
+  drawTailor();
+  runMatch();
 }
 
 function startTour(replay) {
@@ -159,7 +181,8 @@ function drawSync() {
     h('h2', {}, 'Sync your profiles'),
     h('p', { class: 'lead' }, 'Sign in to each site in this browser, open its edit page, and fill one field at a time: with the toolbar button, or with the small ⇄ button inside the field if you turned it on for that site. You always press Save on the site yourself. Mark a site as synced when you are done, and next time only the changes show up.'));
   if (!Object.keys(S.snapshots).length) el.append(emptyState('Nothing synced yet',
-    'This tab is where you send your profile to your job sites. Start with one: press "Show fields" on a site below to see exactly what would go in, then fill it on the site and press Save there yourself.'));
+    'This tab is where you send your profile to your job sites. Start with one: press "Show fields" on a site below to see exactly what would go in, then fill it on the site and press Save there yourself.',
+    [[`Show fields for ${SITES[S.selectedSite].name}`, () => document.getElementById('site-fields')?.scrollIntoView({ block: 'start' }), true]]));
   el.append(drawRun());
 
   const rows = SITE_IDS.map((id) => {
@@ -210,15 +233,15 @@ function drawSiteDetail(id) {
   const s = SITES[id];
   const { r, d } = siteStatus(id);
   const changed = new Map(d.changes.map((c) => [c.key, c]));
-  const panel = h('div', { class: 'panel' });
+  const panel = h('div', { class: 'panel', id: 'site-fields' });
   panel.append(h('div', { class: 'row' },
     h('h3', { style: 'margin:0' }, `${s.name} fields`),
     h('span', { class: 'spacer' }),
     h('label', { class: 'row small' }, h('input', { type: 'checkbox', checked: S.onlyChanged, onchange: (e) => { S.onlyChanged = e.target.checked; drawSync(); } }), 'only changed'),
     h('button', { class: 'primary', onclick: () => markSynced(id) }, 'Mark as synced')));
   panel.append(h('p', { class: 'small muted' }, s.terms));
-  const help = siteHelp(s.name, { available: access.available(), allowed: !!S.access[id] });
-  if (help) panel.append(h('details', { class: 'note' }, h('summary', {}, help.title), help.lines.map((l) => h('p', { class: 'small', style: 'margin:6px 0' }, l))));
+  const help = siteHelp(s.name, { available: access.available() });
+  if (help) panel.append(h('details', { class: 'note' }, h('summary', {}, help.title), help.lines.map((l) => h('p', { class: 'small tight' }, l))));
   for (const w of r.warnings) panel.append(h('div', { class: 'note bad' }, w));
   for (const m of r.reminders) panel.append(h('div', { class: 'note' }, m));
   if (d.status === 'up-to-date') panel.append(h('div', { class: 'note' }, 'Nothing changed since the last sync.'));
@@ -325,10 +348,11 @@ function drawTailor() {
   const ta = h('textarea', { rows: 10, placeholder: 'Paste the job ad here…', 'aria-label': 'Job ad' }, S.ad);
   el.append(h('div', { class: 'panel' }, ta, h('div', { class: 'row', style: 'margin-top:8px' },
     h('button', { class: 'primary', onclick: () => { S.ad = ta.value; runMatch(); } }, 'Check match'),
-    h('button', { onclick: async () => { S.ad = await (await fetch('data/sample-job-ad.txt')).text(); drawTailor(); runMatch(); } }, 'Try a sample ad'))));
+    h('button', { onclick: trySampleAd }, 'Try a sample ad'))));
   if (S.match) el.append(drawMatch());
   else el.append(emptyState('No job ad yet',
-    'This tab compares your profile with one job ad and suggests what to show first. Paste an ad above and press "Check match", or press "Try a sample ad" to see an example.'));
+    'This tab compares your profile with one job ad and suggests what to show first. Paste an ad above and press "Check match", or try the example.',
+    [['Try a sample ad', trySampleAd, true]]));
 }
 
 function runMatch() {
@@ -484,7 +508,7 @@ function drawProfile() {
   if (S.review) {
     el.append(reviewScreen({
       ...S.review, current: S.profile,
-      onSave: async (p, status) => { if (await setProfile(p, status)) { S.review = null; location.hash = 'sync'; } },
+      onSave: async (p, status) => { if (await setProfile(p, status)) { await markReviewed(); S.review = null; location.hash = 'sync'; } },
       onCancel: () => { S.review = null; drawProfile(); },
     }));
     return;
@@ -506,7 +530,10 @@ function drawProfile() {
   const p = S.profile;
   el.append(h('div', { class: 'panel' },
     h('strong', {}, p.basics.name), ' · ', p.basics.label || '',
-    h('div', { class: 'small muted' }, `${p.work?.length || 0} roles · ${(p.skills || []).reduce((n, s) => n + (s.keywords?.length || 1), 0)} skills · ${p.certificates?.length || 0} certifications · ${p.projects?.length || 0} projects`)));
+    h('div', { class: 'small muted' }, `${p.work?.length || 0} roles · ${(p.skills || []).reduce((n, s) => n + (s.keywords?.length || 1), 0)} skills · ${p.certificates?.length || 0} certifications · ${p.projects?.length || 0} projects`),
+    S.settings.profileReviewed ? null : h('div', { class: 'row gap-top' },
+      h('span', { class: 'small muted' }, 'Read it over below. When it looks right:'),
+      h('button', { onclick: async () => { await markReviewed(); drawProfile(); drawChrome(); } }, 'Looks good, I checked it'))));
   el.append(profileEditor());
 }
 
@@ -548,7 +575,7 @@ function profileEditor() {
     h('div', { class: 'row rv-actions' },
       h('button', { class: 'primary', type: 'button', onclick: async () => {
         const next = take();
-        if (next && await setProfile(next, errs)) drawProfile();
+        if (next && await setProfile(next, errs)) { await markReviewed(); drawProfile(); drawChrome(); }
       } }, 'Save changes'),
       h('button', { type: 'button', onclick: () => { S.editDraft = null; drawProfile(); } }, 'Undo unsaved changes')));
 }
@@ -611,7 +638,8 @@ function drawAbout() {
   el.append(h('h2', {}, 'About Resumecho'),
     S.welcomeOpen ? null : h('p', { class: 'row' },
       h('button', { onclick: () => { S.welcomeOpen = true; drawAbout(); } }, 'Show the welcome screen again'),
-      S.profile ? h('button', { onclick: () => startTour(true) }, 'Replay the quick tour') : null),
+      S.profile ? h('button', { onclick: () => startTour(true) }, 'Replay the quick tour') : null,
+      S.profile && S.settings.checklistDismissed ? h('button', { onclick: async () => { S.settings.checklistDismissed = false; await save('settings'); drawChecklist(); } }, 'Show the setup checklist again') : null),
     h('div', { class: 'panel' },
       h('h3', { style: 'margin-top:0' }, 'Privacy'),
       h('p', {}, 'Your profile, snapshots and tailored versions are stored in this browser only. The app has no server and sends nothing anywhere. It never sees or stores your passwords: you sign in to each site yourself.'),

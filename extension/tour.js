@@ -7,7 +7,7 @@ export function tourBar(step, { onNext, onBack, onClose }) {
   if (!v) return null;
   return h('div', { class: 'note tour', role: 'region', 'aria-label': 'Guided tour' },
     h('strong', {}, `Quick tour, step ${v.index + 1} of ${v.total}: ${v.title}`),
-    h('p', { style: 'margin:4px 0 8px' }, v.text),
+    h('p', { class: 'tour-text' }, v.text),
     h('div', { class: 'row' },
       v.isFirst ? null : h('button', { onclick: onBack }, 'Back'),
       h('button', { class: 'primary', onclick: onNext }, v.isLast ? 'Finish' : 'Next'),

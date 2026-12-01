@@ -12,6 +12,6 @@ test('names the site and explains asking and removing', () => {
   assert.match(all, /asks you to allow/);
   assert.match(all, /remove/);
 });
-test('wording differs once allowed', () => {
-  assert.notEqual(siteHelp('Indeed', { allowed: true }).lines[2], siteHelp('Indeed').lines[2]);
+test('says the user can decline', () => {
+  assert.match(siteHelp('Indeed').lines.join(' '), /say no/);
 });
