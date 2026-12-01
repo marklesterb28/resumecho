@@ -1,7 +1,7 @@
 // Builds the store upload zips for Chrome and Edge from extension/, after checking the manifest.
-//   node tools/build-store.mjs          -> dist/resumecho-chrome-<version>.zip and dist/resumecho-edge-<version>.zip
+//   node tools/build-store.mjs          -> dist/resumecho-{chrome,edge,firefox}-<version>.zip
 //   node tools/build-store.mjs --check  -> only validate the manifest and list what would be zipped
-// Uses only Node's built-ins. Firefox is not built here: it keeps the full manifest (gecko id, background.scripts).
+// Uses only Node's built-ins. Also builds the Firefox zip with the full manifest (gecko id, background.scripts).
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -99,6 +99,11 @@ if (import.meta.url === new URL(process.argv[1], 'file:///').href || process.arg
 
   mkdirSync(distDir, { recursive: true });
   const zip = makeZip(entries);
+  // Firefox keeps the full manifest (gecko id, background.scripts).
+  const ffEntries = entries.map((e) => e.name === 'manifest.json' ? { name: e.name, data: Buffer.from(JSON.stringify(manifest, null, 2) + '\n') } : e);
+  const ffOut = join(distDir, `resumecho-firefox-${manifest.version}.zip`);
+  writeFileSync(ffOut, makeZip(ffEntries));
+  console.log(`${relative(root, ffOut)} (${(statSync(ffOut).size / 1048576).toFixed(1)} MB)`);
   for (const target of ['chrome', 'edge']) {
     const out = join(distDir, `resumecho-${target}-${manifest.version}.zip`);
     writeFileSync(out, zip);

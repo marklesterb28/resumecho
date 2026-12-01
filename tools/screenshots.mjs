@@ -86,6 +86,9 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 440, height: 280, deviceScaleFactor: 1, mobile: false });
     await go('/docs/store/promo-tile.html');
     await shot('promo-tile-440x280');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 560, deviceScaleFactor: 1, mobile: false });
+    await go('/docs/store/marquee-tile.html');
+    await shot('marquee-tile-1400x560');
     process.exitCode = 0;
   } else {
   // The app with the sample profile, signed in to LinkedIn and Indeed so the guided run has steps.

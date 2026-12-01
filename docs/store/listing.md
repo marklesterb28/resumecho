@@ -100,6 +100,6 @@ All 1280x800, made from the fictional sample profile (Alex Rivera). No real name
 
 Regenerate: `node tools/serve.mjs 8792`, then `node tools/screenshots.mjs --store`.
 
-Not made (optional): the 1400x560 marquee tile (Chrome) and large tile (Edge).
+Made: the 1400x560 marquee tile (`docs/store/screenshots/marquee-tile-1400x560.png`, Chrome; Edge's large tile can use the same image).
 Screenshot 1 shows a "Profile saved." toast at the bottom, harmless. Site names appear as plain
 text in the Sync table, which is fine for saying what is supported.
