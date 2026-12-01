@@ -2,6 +2,7 @@
 // Workflow: click into the field on the page, click the toolbar button, press Fill.
 import { h, copy, chip } from './ui.js';
 import * as store from './lib/store.js';
+import { applyPrefs, loadPrefs } from './lib/theme.js';
 import { SITES, SITE_IDS, siteForUrl, FIELD_FINDERS } from './lib/sites.js';
 import { render } from './lib/renderers.js';
 import { diff } from './lib/diff.js';
@@ -11,6 +12,7 @@ const root = document.getElementById('root');
 const openApp = () => chrome.runtime.openOptionsPage();
 
 async function main() {
+  applyPrefs(document.documentElement, await loadPrefs());
   const profile = await store.get('profile');
   const settings = await store.get('settings', {});
   const snapshots = await store.get('snapshots', {});

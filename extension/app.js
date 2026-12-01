@@ -1,6 +1,7 @@
 // The app page: sync checklist and fields, tailoring, advice (linter), profile, about.
 import { h, toast, copy, chip } from './ui.js';
 import * as store from './lib/store.js';
+import { mountToggles } from './lib/theme.js';
 import { SITES, SITE_IDS } from './lib/sites.js';
 import { render } from './lib/renderers.js';
 import { diff, wordDiff, snapshot } from './lib/diff.js';
@@ -662,6 +663,7 @@ function drawAbout() {
 // ---- start ----------------------------------------------------------------------
 
 async function init() {
+  mountToggles(document.getElementById('theme-host'));
   S.profile = await store.get('profile');
   S.snapshots = await store.get('snapshots', {});
   S.settings = { ...S.settings, ...(await store.get('settings', {})) };
