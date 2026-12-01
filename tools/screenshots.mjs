@@ -1,4 +1,5 @@
 // Screenshots for the README, taken in headless Edge or Chrome with the fictional sample profile.
+// The app pages are shot in the Plain theme (light), the cleaner look for the README and the stores.
 // No real profile is ever shown. Needs the dev server: node tools/serve.mjs
 //   node tools/screenshots.mjs [http://localhost:8792]
 // Writes docs/shots/*.png at 2x. Uses only Node's built-ins (fetch, WebSocket).
@@ -67,10 +68,11 @@ await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-sch
 try {
   if (store) {
     await go('/extension/app.html#profile');
-    await run(`localStorage.clear(); [...document.querySelectorAll('button')].find((b) => b.textContent === 'Use the sample profile').click();
+    await run(`localStorage.clear(); localStorage.setItem('resumecho:theme', JSON.stringify({ theme: 'plain', mode: 'light' })); [...document.querySelectorAll('button')].find((b) => b.textContent === 'Use the sample profile').click();
       await new Promise((r) => setTimeout(r, 800));
       const s = JSON.parse(localStorage.getItem('resumecho:settings') || '{}');
-      localStorage.setItem('resumecho:settings', JSON.stringify({ ...s, signedIn: { linkedin: true, indeed: true } }));`);
+      localStorage.setItem('resumecho:settings', JSON.stringify({ ...s, checklistDismissed: true, signedIn: { linkedin: true, indeed: true } }));`);
+    await send('Page.reload'); await sleep(1500); // a reload, so the saved theme is read
     await go('/extension/app.html#sync');
     await run(`document.querySelector('.toast, [role="status"]')?.remove(); scrollTo(0, 0);`);
     await shot('1-sync');
@@ -88,10 +90,11 @@ try {
   } else {
   // The app with the sample profile, signed in to LinkedIn and Indeed so the guided run has steps.
   await go('/extension/app.html#profile');
-  await run(`localStorage.clear(); [...document.querySelectorAll('button')].find((b) => b.textContent === 'Use the sample profile').click();
+  await run(`localStorage.clear(); localStorage.setItem('resumecho:theme', JSON.stringify({ theme: 'plain', mode: 'light' })); [...document.querySelectorAll('button')].find((b) => b.textContent === 'Use the sample profile').click();
     await new Promise((r) => setTimeout(r, 800));
     const s = JSON.parse(localStorage.getItem('resumecho:settings') || '{}');
-    localStorage.setItem('resumecho:settings', JSON.stringify({ ...s, signedIn: { linkedin: true, indeed: true } }));`);
+    localStorage.setItem('resumecho:settings', JSON.stringify({ ...s, checklistDismissed: true, signedIn: { linkedin: true, indeed: true } }));`);
+    await send('Page.reload'); await sleep(1500); // a reload, so the saved theme is read
   await go('/extension/app.html#sync');
   await run(`document.querySelector('.toast, [role="status"]')?.remove(); scrollTo(0, 0);`);
   await shot('app-sync');
