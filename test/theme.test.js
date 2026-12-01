@@ -4,16 +4,16 @@ import { normalizePrefs, nextTheme, nextMode, applyPrefs, loadPrefs, savePrefs }
 
 const fakeRoot = () => { const a = {}; return { a, setAttribute: (k, v) => { a[k] = v; }, removeAttribute: (k) => { delete a[k]; } }; };
 
-test('defaults to the Lester theme, auto brightness', () => {
-  assert.deepEqual(normalizePrefs(null), { theme: 'lester', mode: 'auto' });
-  assert.deepEqual(normalizePrefs({ theme: 'neon', mode: 'blue' }), { theme: 'lester', mode: 'auto' });
+test('defaults to the Terminal theme, auto brightness', () => {
+  assert.deepEqual(normalizePrefs(null), { theme: 'terminal', mode: 'auto' });
+  assert.deepEqual(normalizePrefs({ theme: 'neon', mode: 'blue' }), { theme: 'terminal', mode: 'auto' });
 });
 test('keeps valid choices', () => {
   assert.deepEqual(normalizePrefs({ theme: 'plain', mode: 'dark' }), { theme: 'plain', mode: 'dark' });
 });
 test('buttons cycle', () => {
-  assert.equal(nextTheme('lester'), 'plain');
-  assert.equal(nextTheme('plain'), 'lester');
+  assert.equal(nextTheme('terminal'), 'plain');
+  assert.equal(nextTheme('plain'), 'terminal');
   assert.deepEqual(['auto', 'light', 'dark'].map(nextMode), ['light', 'dark', 'auto']);
 });
 test('apply sets attributes, auto removes data-mode', () => {
