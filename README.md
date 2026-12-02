@@ -29,6 +29,7 @@ Local-only · free · no AI needed · never presses Save for you
 - [Tested on live sites](#tested-on-live-sites)
 - [Known gaps](#known-gaps)
 - [Credits and licence](#credits-and-licence)
+- [Support](#support)
 
 ---
 
@@ -309,3 +310,12 @@ All in Chrome on 2026-11-25, filled and undone, **nothing saved**.
   file alongside. Only the two built files are included.
 
 **Licence:** GNU Affero General Public License v3.0 or later. See [LICENSE](LICENSE).
+
+
+## Support
+
+Resumecho is free and open source, made by one person. Bug reports, ideas and donations all help it move forward.
+
+- [Report a bug or idea](https://github.com/marklesterb28/resumecho/issues)
+- [Support on Ko-fi](https://ko-fi.com/marklesterb28)
+- [Sponsor on GitHub](https://github.com/sponsors/marklesterb28)
