@@ -9,7 +9,7 @@ resume mistakes.
 
 Local-only · free · no AI needed · never presses Save for you
 
-> **Status:** working prototype (v0.1.0), free and open source. Not in the browser stores yet: load it unpacked (see Install).
+> **Status:** v0.1.0, free and open source. Submitted to the Edge, Chrome and Firefox stores (see [Install](#install) for each one's status). You can try it today by loading it unpacked, which takes about two minutes.
 > Website: https://marklesterb28.github.io/resumecho/ · [Privacy policy](https://marklesterb28.github.io/resumecho/site/privacy.html) · Bugs and ideas: [Issues](https://github.com/marklesterb28/resumecho/issues) · Support: [Ko-fi](https://ko-fi.com/marklesterb28) · [GitHub Sponsors](https://github.com/sponsors/marklesterb28).
 > The product plan is in [BRIEF.md](BRIEF.md).
 
@@ -96,14 +96,55 @@ Any site can be switched between fill and copy on the Sync tab.
 
 ## Install
 
-**Chrome or Edge**
-1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
-2. Click **Load unpacked** and pick the `extension` folder.
-3. Click the Resumecho toolbar button, then **Open app**. On the **Profile** tab, import your
-   resume, check what was read, and save. Or try the sample profile first.
+### Store status
 
-**Firefox 128+:** `about:debugging` → This Firefox → Load Temporary Add-on → pick
-`extension/manifest.json`.
+| Browser | Status (December 2026) |
+|---|---|
+| **Microsoft Edge** | Submitted to Edge Add-ons, **in review**. |
+| **Mozilla Firefox** | Submitted to addons.mozilla.org, **in review**. |
+| **Google Chrome** | **Coming soon.** The package is ready; the store listing is not submitted yet. |
+
+Until a store approves it, you can try Resumecho right now by loading it unpacked. It is the
+same extension, and your data stays on your computer either way.
+
+### Try it now: load it unpacked (about two minutes)
+
+**Step 1. Get the files**
+1. Open <https://github.com/marklesterb28/resumecho>.
+2. Click the green **Code** button, then **Download ZIP**.
+3. Open your Downloads folder, right-click the ZIP, and choose **Extract All** (Mac: double-click it).
+   Put the result somewhere you will keep it, such as Documents. **Do not delete this folder
+   afterwards:** the browser reads the extension from it.
+
+Inside you will find a folder named `extension`. That is the one the browser needs.
+
+**Step 2. Load it in your browser**
+
+*Chrome*
+1. Type `chrome://extensions` in the address bar and press Enter.
+2. Turn on **Developer mode** (switch at the top right).
+3. Click **Load unpacked**, pick the `extension` folder, and click **Select Folder**.
+
+*Edge*
+1. Type `edge://extensions` in the address bar and press Enter.
+2. Turn on **Developer mode** (switch at the left or bottom).
+3. Click **Load unpacked**, pick the `extension` folder, and click **Select Folder**.
+
+*Firefox 142 or newer*
+1. Type `about:debugging#/runtime/this-firefox` in the address bar and press Enter.
+2. Click **Load Temporary Add-on...**
+3. Open the `extension` folder and pick the file `manifest.json`.
+4. Firefox removes temporary add-ons when it closes, so repeat these steps next time. (The
+   store version, once approved, stays installed.)
+
+**Step 3. Start using it**
+1. Click the puzzle-piece (Extensions) icon in the toolbar and pin **Resumecho**.
+2. Click the Resumecho button, then **Open app**.
+3. On the **Profile** tab, import your resume, check what was read, and save. Or try the
+   sample profile first.
+
+**Updating:** download the new ZIP, replace the old folder, then on the extensions page click
+the reload arrow on Resumecho (Firefox: load it again).
 
 **Turn on the ⇄ button per site (optional):** on the **Sync** tab, tick **Fill button: on the
 page** for a site and allow it when the browser asks. Reload any tab of that site that is
