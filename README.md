@@ -67,7 +67,7 @@ Local-only · free · no AI needed · never presses Save for you
 
 ## Screenshots
 
-**In the app** (fictional sample profile)
+**In the app** (fictional sample profile, Terminal theme)
 
 | | |
 |---|---|
@@ -75,6 +75,12 @@ Local-only · free · no AI needed · never presses Save for you
 | **Sync:** each site's status and what changed since the last sync. | **Advice:** each rule says why it matters and what to do instead. |
 | ![A guided run: the page dims and the role's Edit button is lit with "Click here"](docs/shots/guided-run.png) | ![The ⇄ menu on the test page, with Whole form and one role's fields](docs/shots/inline-menu.png) |
 | **Guided run:** the page dims and the button to click lights up. | **The ⇄ menu** on the test page used for development. |
+
+**Light theme** (the Plain theme in light mode; switch themes with the button at the top right of the app)
+
+| | |
+|---|---|
+| ![The Sync tab in the light Plain theme](docs/shots/app-sync-light.png) | ![The Advice tab in the light Plain theme](docs/shots/app-advice-light.png) |
 
 To retake the app shots: `node tools/serve.mjs`, then `node tools/screenshots.mjs`.
 
