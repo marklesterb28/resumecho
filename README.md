@@ -9,7 +9,7 @@ resume mistakes.
 
 Local-only · free · no AI needed · never presses Save for you
 
-> **Status:** v0.1.0, free and open source. Submitted to the Edge, Chrome and Firefox stores (see [Install](#install) for each one's status). You can try it today by loading it unpacked, which takes about two minutes.
+> **Status:** v0.1.0, free and open source. Live on [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/resumecho-one-resume-for/fnhfemaalmkecfpkaigbcdfjplnofpdb) and [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/resumecho-one-resume/). The Chrome Web Store listing is still in the works (the one-time developer fee is not paid yet); Chrome users can load it unpacked in about two minutes.
 > Website: https://marklesterb28.github.io/resumecho/ · [Privacy policy](https://marklesterb28.github.io/resumecho/site/privacy.html) · Bugs and ideas: [Issues](https://github.com/marklesterb28/resumecho/issues) · Support: [Ko-fi](https://ko-fi.com/marklesterb28) · [GitHub Sponsors](https://github.com/sponsors/marklesterb28).
 > The product plan is in [BRIEF.md](BRIEF.md).
 
@@ -107,11 +107,11 @@ Any site can be switched between fill and copy on the Sync tab.
 
 | Browser | Status (December 2026) |
 |---|---|
-| **Microsoft Edge** | Submitted to Edge Add-ons, **in review**. |
-| **Mozilla Firefox** | Submitted to addons.mozilla.org, **in review**. |
-| **Google Chrome** | **Coming soon.** The package is ready; the store listing is not submitted yet. |
+| **Microsoft Edge** | **Live.** [Install from Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/resumecho-one-resume-for/fnhfemaalmkecfpkaigbcdfjplnofpdb). |
+| **Mozilla Firefox** | **Live.** [Install from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/resumecho-one-resume/). |
+| **Google Chrome** | **Still in the works.** The Chrome Web Store needs a one-time developer fee that is not paid yet. Load it unpacked for now (below). |
 
-Until a store approves it, you can try Resumecho right now by loading it unpacked. It is the
+On Chrome, or if you want the source version, you can load Resumecho unpacked. It is the
 same extension, and your data stays on your computer either way.
 
 ### Try it now: load it unpacked (about two minutes)
