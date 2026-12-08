@@ -10,20 +10,20 @@ test('starts for a new user, not once seen', () => {
 test('replay always starts', () => {
   assert.equal(shouldStartTour({ settings: { tourSeen: true }, replay: true }), true);
 });
-test('has three steps, on the tailor then sync tabs', () => {
-  assert.deepEqual(TOUR_STEPS.map((s) => s.tab), ['tailor', 'sync', 'sync']);
+test('has four steps, on the tailor then sync tabs', () => {
+  assert.deepEqual(TOUR_STEPS.map((s) => s.tab), ['tailor', 'sync', 'sync', 'sync']);
 });
 test('view numbers steps and flags first and last', () => {
   const v = tourView(0);
-  assert.equal(v.index, 0); assert.equal(v.total, 3); assert.equal(v.isFirst, true); assert.equal(v.isLast, false);
-  assert.equal(tourView(2).isLast, true);
+  assert.equal(v.index, 0); assert.equal(v.total, 4); assert.equal(v.isFirst, true); assert.equal(v.isLast, false);
+  assert.equal(tourView(3).isLast, true);
 });
 test('view is null when closed or out of range', () => {
-  for (const s of [null, undefined, -1, 3, 1.5, 'x']) assert.equal(tourView(s), null);
+  for (const s of [null, undefined, -1, 4, 1.5, 'x']) assert.equal(tourView(s), null);
 });
 test('next moves on and ends after the last step', () => {
   assert.equal(nextStep(0), 1);
-  assert.equal(nextStep(2), null);
+  assert.equal(nextStep(2), 3); assert.equal(nextStep(3), null);
 });
 test('back never goes before the first step', () => {
   assert.equal(prevStep(2), 1);

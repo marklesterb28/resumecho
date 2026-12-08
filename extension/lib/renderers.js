@@ -1,9 +1,17 @@
 // Per-site renderers: master profile -> the text each site's form wants, within its limits.
-// render(profile, siteId) -> { site, fields: Field[], warnings: string[], reminders: string[] }
+// render(profile, siteId, opts) -> { site, fields: Field[], warnings: Gap[], missing: Gap[], reminders: string[] }
 //
-// Field = { key, group, label, value, fill?, limit?, over? }
+// Gap = { key, entry, group?, label?, required, reason }
+//   warnings: something was changed or cut to fit (a limit, a missing month); the field still renders.
+//   missing:  something the site asks for that the profile does not have. A required gap leaves the
+//             field empty and drops the run step to level B; an optional one is skipped and noted.
+//   opts.dates: 'full' | 'month-year' | 'year', how much of a date is filled (date-detail.js).
+//
+// Field = { key, group, label, value, fill?, control?, limit?, over? }
 //   key    stable id used by the diff ("about", "work:cognizant:2021-10:description")
 //   fill   which kind of form field this goes into (see FIELD_FINDERS); absent = copy only
+//   control how the field is filled: text, rich, select, typeahead, checkbox, date-pair, radio (LinkedIn sets
+//          it). A date-pair value is ISO "YYYY-MM", or "YYYY" when the profile has no month; a checkbox is "true".
 //
 // Site-adaptive tailoring (fit.js, site-notes.js): each site's text follows that site's notes
 // (limits, bullet marks, place-only City) and leans toward the user's preferred roles. The free
@@ -13,7 +21,8 @@ import { SITES } from './sites.js';
 import { fieldNote } from './site-notes.js';
 import { fitBullets, fitSentences, newWords, preferredRoles, profileWords, rankBy, relevance, roleTerms } from './fit.js';
 import { forSite, siteSettings, skillNames, sortedWork, workKey } from './profile.js';
-import { findUrls, fmtMonth, fmtRange, stripUrls } from './text.js';
+import { entryOf, findUrls, fmtMonth, fmtRange, stripUrls } from './text.js';
+import { dateDetail } from './date-detail.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -22,6 +31,8 @@ class Out {
     this.site = SITES[siteId];
     this.fields = [];
     this.warnings = [];
+    this.missing = [];
+    this.dates = opts.dates;
     this.reminders = [...this.site.reminders];
     this.profile = profile;
     this.roles = preferredRoles(profile);
@@ -41,41 +52,59 @@ class Out {
     if (typeof out !== 'string' || !out.trim()) return text;
     this.known ||= profileWords(this.profile);
     const added = newWords(out, this.profile, this.known);
-    if (added.length) this.warnings.push(`${field}: the rewrite added words that are not in your profile (${added.slice(0, 8).join(', ')}). Check them before you save.`);
+    if (added.length) this.warn(`${field}: the rewrite added words that are not in your profile (${added.slice(0, 8).join(', ')}). Check them before you save.`);
     return out;
   }
 
-  add(key, group, label, value, { fill, limitKey } = {}) {
+  /** A warning: { key, entry, required: false, reason }. `key` is the field it is about, '' for page-wide. */
+  warn(reason, key = '') {
+    this.warnings.push({ key, entry: entryOf(key), required: false, reason });
+  }
+
+  /** The profile has no value for something the site asks for. Nothing is invented. */
+  need(key, group, label, required, reason) {
+    this.missing.push({ key, entry: entryOf(key), group, label, required, reason });
+  }
+
+  /** A date-pair field at the chosen detail. A profile date with no month fills the year and warns. */
+  date(key, group, label, iso, fill) {
+    const d = dateDetail(iso, this.dates, 'month-year');
+    if (d.warning) this.warn(`${label}: ${d.warning}, so only the year is filled.`, key);
+    this.add(key, group, label, d.value, { fill, control: 'date-pair' });
+  }
+
+  add(key, group, label, value, { fill, control, limitKey } = {}) {
     if (value === undefined || value === null || value === '') return;
     let text = Array.isArray(value) ? value.join('\n') : String(value);
     const limit = limitKey ? this.site.limits[limitKey] : undefined;
     if (limit?.noLinks && findUrls(text).length) {
-      this.warnings.push(`${label}: ${this.site.name} rejects links here, so ${findUrls(text).length} link(s) were removed.`);
+      this.warn(`${label}: ${this.site.name} rejects links here, so ${findUrls(text).length} link(s) were removed.`, key);
       text = stripUrls(text);
     }
     const field = { key, group, label, value: text };
     if (fill) field.fill = fill;
+    if (control) field.control = control;
     // Free text over the limit loses whole sentences from the end; a one-line field is only flagged.
     if (limit?.max && text.length > limit.max && fieldNote(this.site.id, limitKey).format === 'paragraph') {
       const fit = fitSentences(text, limit.max);
       if (fit.fits && fit.dropped.length) {
         text = fit.text;
         field.value = text;
-        this.warnings.push(`${label}: left out the last ${plural(fit.dropped.length, 'sentence')} to fit ${this.site.name}'s limit of ${limit.max} characters, starting "${fit.dropped[0].slice(0, 60)}".`);
+        this.warn(`${label}: left out the last ${plural(fit.dropped.length, 'sentence')} to fit ${this.site.name}'s limit of ${limit.max} characters, starting "${fit.dropped[0].slice(0, 60)}".`, key);
       }
     }
     if (limit?.max) {
       field.limit = limit.max;
       if (text.length > limit.max) {
         field.over = text.length - limit.max;
-        this.warnings.push(`${label}: ${text.length} characters, ${field.over} over ${this.site.name}'s limit of ${limit.max}${limit.verified ? '' : ' (limit not yet verified)'}. Shorten it in the master profile or set a ${this.site.id} override.`);
+        this.warn(`${label}: ${text.length} characters, ${field.over} over ${this.site.name}'s limit of ${limit.max}${limit.verified ? '' : ' (limit not yet verified)'}. Shorten it in the master profile or set a ${this.site.id} override.`, key);
       }
     }
     this.fields.push(field);
   }
 
   result() {
-    return { site: this.site.id, fields: this.fields, warnings: this.warnings, reminders: this.reminders };
+    return { site: this.site.id, fields: this.fields, warnings: this.warnings, missing: this.missing, reminders: this.reminders };
   }
 }
 
@@ -100,14 +129,14 @@ function location(p, siteId) {
 }
 
 /** Skill names for a site, the ones matching the preferred roles first, within the site's item limit. */
-function addSkills(out, p, group, label) {
+function addSkills(out, p, group, label, opts) {
   const note = fieldNote(out.site.id, 'skills');
   let names = rankBy(skillNames(p, out.site.id), (s) => out.score(s));
   if (note.maxItems && names.length > note.maxItems) {
-    out.warnings.push(`Skills: ${names.length}, ${out.site.name} allows ${note.maxItems}. Left out the last ${names.length - note.maxItems}${out.roles.length ? ' (least related to your preferred roles)' : ''}.`);
+    out.warn(`Skills: ${names.length}, ${out.site.name} allows ${note.maxItems}. Left out the last ${names.length - note.maxItems}${out.roles.length ? ' (least related to your preferred roles)' : ''}.`, 'skills');
     names = names.slice(0, note.maxItems);
   }
-  out.add('skills', group, typeof label === 'function' ? label(names.length) : label, names);
+  out.add('skills', group, typeof label === 'function' ? label(names.length) : label, names, opts);
 }
 
 /** A role's bullets, most relevant to the preferred roles first (reworded only by a Pro rewriter). */
@@ -120,7 +149,18 @@ function roleScore(out, w) {
   return 2 * out.score(w.position) + out.score([w.summary, ...(w.highlights || [])].filter(Boolean).join('\n'));
 }
 
-function addWork(out, p, siteId, { limitKey = 'work.description' } = {}) {
+/** What LinkedIn's Experience form asks for that the profile may lack. Nothing is invented. */
+function linkedinWorkGaps(out, raw, w, k, group) {
+  if (!w.startDate) out.need(`${k}:start`, group, 'Start date', true, `LinkedIn asks for a start date for ${group}; your profile has none`);
+  const kinds = [['employmentType', 'an employment type', 'Employment type'], ['locationType', 'a location type', 'Location type']];
+  for (const [id, phrase, label] of kinds) {
+    const v = raw[`x-${id}`];
+    if (v) out.add(`${k}:${id}`, group, label, v, { fill: id, control: 'select' });
+    else out.need(`${k}:${id}`, group, label, false, `LinkedIn asks for ${phrase} for ${group}; your profile has none`);
+  }
+}
+
+function addWork(out, p, siteId, { limitKey = 'work.description', descControl } = {}) {
   const mark = fieldNote(siteId, limitKey).mark || '• ';
   const cityOnly = fieldNote(siteId, 'work.location').format === 'place-only';
   const max = out.site.limits[limitKey]?.max;
@@ -134,7 +174,8 @@ function addWork(out, p, siteId, { limitKey = 'work.description' } = {}) {
     // A City box (Upwork) takes a place only: "Miami, FL (remote)" becomes "Miami, FL", "Remote" is left out.
     const loc = cityOnly ? String(w.location || '').replace(/\s*\(remote\)\s*/i, '').replace(/^remote$/i, '').trim() : w.location;
     if (loc) out.add(`${k}:location`, group, cityOnly ? 'City' : 'Location', loc, { fill: 'location' });
-    out.add(`${k}:dates`, group, 'Dates', fmtRange(w.startDate, w.endDate));
+    out.add(`${k}:dates`, group, 'Dates', fmtRange(dateDetail(w.startDate, out.dates).value, dateDetail(w.endDate, out.dates).value));
+    if (siteId === 'linkedin') linkedinWorkGaps(out, raw, w, k, group);
     // A lead line or two, then the bullets; over the limit, whole bullets go from the bottom.
     const fit = fitBullets({
       lead: [w.firstLine, out.reword(w.summary, `${group}: summary`)].filter(Boolean),
@@ -143,9 +184,9 @@ function addWork(out, p, siteId, { limitKey = 'work.description' } = {}) {
       max,
     });
     if (fit.dropped.length) {
-      out.warnings.push(`${group}: left out ${plural(fit.dropped.length, 'bullet')} ${out.roles.length ? 'least related to your preferred roles' : 'from the end'} to fit ${out.site.name}'s limit of ${max} characters: ${fit.dropped.map((d) => `"${d.slice(0, 50)}"`).join(', ')}.`);
+      out.warn(`${group}: left out ${plural(fit.dropped.length, 'bullet')} ${out.roles.length ? 'least related to your preferred roles' : 'from the end'} to fit ${out.site.name}'s limit of ${max} characters: ${fit.dropped.map((d) => `"${d.slice(0, 50)}"`).join(', ')}.`, `${k}:description`);
     }
-    out.add(`${k}:description`, group, 'Description', fit.text, { fill: 'description', limitKey });
+    out.add(`${k}:description`, group, 'Description', fit.text, { fill: 'description', control: descControl, limitKey });
   }
 }
 
@@ -179,27 +220,110 @@ function projectText(pr, { withUrl = true } = {}) {
 
 function linkedin(p, opts) {
   const out = new Out('linkedin', p, opts);
-  out.add('headline', 'Intro', 'Headline', headline(p, 'linkedin'), { fill: 'headline', limitKey: 'headline' });
+  out.add('headline', 'Intro', 'Headline', headline(p, 'linkedin'), { fill: 'headline', control: 'rich', limitKey: 'headline' });
   out.add('location', 'Intro', 'Location', location(p, 'linkedin'), { fill: 'location' });
-  out.add('about', 'About', 'About', out.reword(summary(p, 'linkedin'), 'About'), { fill: 'about', limitKey: 'about' });
-  addWork(out, p, 'linkedin');
-  addSkills(out, p, 'Skills', (n) => `Skills (${n})`);
+  out.add('about', 'About', 'About', out.reword(summary(p, 'linkedin'), 'About'), { fill: 'about', control: 'rich', limitKey: 'about' });
+  addWork(out, p, 'linkedin', { descControl: 'rich' });
+  addSkills(out, p, 'Skills', (n) => `Skills (${n})`, { fill: 'skill', control: 'typeahead' });
+  (p.education || []).map((raw) => forSite(raw, 'linkedin')).filter(Boolean).forEach((e) => {
+    const k = `edu:${e.institution}:${e.startDate || e.endDate || ''}`;
+    const g = `Education: ${e.institution}`;
+    out.add(`${k}:school`, g, 'School', e.institution, { fill: 'school', control: 'typeahead' });
+    out.add(`${k}:degree`, g, 'Degree', e.studyType, { fill: 'degree', control: 'typeahead' });
+    out.add(`${k}:field`, g, 'Field of study', e.area, { fill: 'fieldOfStudy', control: 'typeahead' });
+    out.date(`${k}:start`, g, 'Start date', e.startDate, 'startDate');
+    out.date(`${k}:end`, g, 'End date', e.endDate, 'endDate');
+    out.add(`${k}:grade`, g, 'Grade', e.score, { fill: 'grade', control: 'text', limitKey: 'education.grade' });
+    out.add(`${k}:activities`, g, 'Activities and societies', e['x-activities'], { fill: 'activities', control: 'text', limitKey: 'education.activities' });
+    out.add(`${k}:description`, g, 'Description', e['x-description'], { fill: 'description', control: 'text', limitKey: 'education.description' });
+  });
   (p.certificates || []).forEach((c) => {
     const g = `Certification: ${c.name}`;
-    out.add(`cert:${c.name}:name`, g, 'Name', c.name);
-    out.add(`cert:${c.name}:issuer`, g, 'Issuing organization', c.issuer);
-    out.add(`cert:${c.name}:date`, g, 'Issue date', fmtMonth(c.date));
-    out.add(`cert:${c.name}:id`, g, 'Credential ID', c['x-credentialId']);
-    out.add(`cert:${c.name}:url`, g, 'Credential URL', c.url);
+    const k = `cert:${c.name}`;
+    out.add(`${k}:name`, g, 'Name', c.name, { fill: 'credentialName', control: 'typeahead' });
+    out.add(`${k}:issuer`, g, 'Issuing organization', c.issuer, { fill: 'issuer', control: 'typeahead' });
+    if (!c.issuer) out.need(`${k}:issuer`, g, 'Issuing organization', true, `LinkedIn asks for an issuing organization for ${c.name}; your profile has none`);
+    if (!c.date) out.need(`${k}:issued`, g, 'Issue date', false, `LinkedIn asks for an issue date for ${c.name}; your profile has none`);
+    out.date(`${k}:issued`, g, 'Issue date', c.date, 'issueDate');
+    out.date(`${k}:expires`, g, 'Expiration date', c['x-expires'], 'expirationDate');
+    out.add(`${k}:id`, g, 'Credential ID', c['x-credentialId'], { fill: 'credentialId', control: 'text', limitKey: 'cert.credentialId' });
+    out.add(`${k}:url`, g, 'Credential URL', c.url, { fill: 'credentialUrl', control: 'text' });
   });
   (p.projects || []).forEach((pr) => {
     const g = `Project: ${pr.name}`;
-    out.add(`project:${pr.name}:name`, g, 'Project name', pr.name);
-    out.add(`project:${pr.name}:description`, g, 'Description', projectText(pr), { fill: 'description', limitKey: 'project.description' });
+    const k = `project:${pr.name}`;
+    out.add(`${k}:name`, g, 'Project name', pr.name, { fill: 'projectName', control: 'text', limitKey: 'project.name' });
+    // Still going: a start date and no end date. The form's checkbox hides the end date.
+    out.add(`${k}:ongoing`, g, 'I am currently working on this project', pr.startDate && !pr.endDate ? 'true' : '', { fill: 'current', control: 'checkbox' });
+    out.date(`${k}:start`, g, 'Start date', pr.startDate, 'startDate');
+    out.date(`${k}:end`, g, 'End date', pr.endDate, 'endDate');
+    out.add(`${k}:description`, g, 'Description', projectText(pr), { fill: 'description', control: 'text', limitKey: 'project.description' });
   });
-  out.add('education', 'Education', 'Education', education(p, out.site.id));
-  out.add('languages', 'Languages', 'Languages', languages(p, 'linkedin'));
+  linkedinLanguages(out, p);
+  linkedinExtras(out, p);
   return out.result();
+}
+
+/** LinkedIn's five proficiency levels, in the form's order. */
+const LINKEDIN_LEVELS = ['Elementary', 'Limited working', 'Professional working', 'Full professional', 'Native or bilingual'];
+
+/** One Language form per language. A level that is not one of the five is never guessed: the user chooses it. */
+function linkedinLanguages(out, p) {
+  const names = siteSettings(p, 'linkedin').languageNames || {};
+  for (const l of p.languages || []) {
+    const name = names[l.language] || l.language;
+    const g = `Language: ${name}`;
+    const level = LINKEDIN_LEVELS.find((x) => x.toLowerCase() === String(l.fluency || '').trim().toLowerCase());
+    out.add(`lang:${name}:language`, g, 'Language', name, { fill: 'language', control: 'typeahead' });
+    out.add(`lang:${name}:proficiency`, g, 'Proficiency level', level, { fill: 'proficiency', control: 'select' });
+    if (!level) {
+      out.need(`lang:${name}:proficiency`, g, 'Proficiency level', true, `${name}: "${l.fluency || 'no level'}" is not one of LinkedIn's proficiency levels. Choose one yourself: ${LINKEDIN_LEVELS.join(', ')}.`);
+    }
+  }
+}
+
+/** The other Add-section forms (doc section 11). Each renders only when the master profile has that data. */
+function linkedinExtras(out, p) {
+  const text = (k, g, label, v, fill, limitKey) => out.add(k, g, label, v, { fill, control: 'text', limitKey });
+  const date = (k, g, label, v, fill) => out.date(k, g, label, v, fill);
+  for (const a of p.awards || []) {
+    const k = `award:${a.title}`, g = `Award: ${a.title}`;
+    text(`${k}:title`, g, 'Title', a.title, 'title', 'award.title');
+    text(`${k}:issuer`, g, 'Issuer', a.awarder, 'issuer', 'award.issuer');
+    date(`${k}:date`, g, 'Issue date', a.date, 'issueDate');
+    text(`${k}:description`, g, 'Description', a.summary, 'description', 'award.description');
+  }
+  for (const c of p['x-courses'] || []) {
+    const k = `course:${c.name}`, g = `Course: ${c.name}`;
+    text(`${k}:name`, g, 'Course name', c.name, 'courseName', 'course.name');
+    text(`${k}:number`, g, 'Number', c.number, 'courseNumber', 'course.number');
+  }
+  for (const b of p.publications || []) {
+    const k = `pub:${b.name}`, g = `Publication: ${b.name}`;
+    text(`${k}:title`, g, 'Title', b.name, 'title', 'publication.title');
+    text(`${k}:publisher`, g, 'Publication/Publisher', b.publisher, 'publisher', 'publication.publisher');
+    // A plain text box with a date picker, not a Month and Year pair.
+    text(`${k}:date`, g, 'Publication date', dateDetail(b.releaseDate, out.dates).value, 'publicationDate');
+    text(`${k}:url`, g, 'Publication URL', b.url, 'publicationUrl');
+    text(`${k}:description`, g, 'Description', b.summary, 'description', 'publication.description');
+  }
+  for (const t of p['x-testScores'] || []) {
+    const k = `test:${t.name}`, g = `Test score: ${t.name}`;
+    text(`${k}:title`, g, 'Title', t.name, 'title', 'testScore.title');
+    if (!t.score) out.need(`${k}:score`, g, 'Score', true, `LinkedIn asks for a score for ${t.name}; your profile has none`);
+    text(`${k}:score`, g, 'Score', t.score, 'score', 'testScore.score');
+    date(`${k}:date`, g, 'Date', t.date, 'issueDate');
+    text(`${k}:description`, g, 'Description', t.description, 'description', 'testScore.description');
+  }
+  for (const v of p.volunteer || []) {
+    const k = `volunteer:${v.organization}`, g = `Volunteer: ${v.organization}`;
+    text(`${k}:org`, g, 'Organization', v.organization, 'company');
+    text(`${k}:role`, g, 'Role', v.position, 'title');
+    out.add(`${k}:ongoing`, g, 'I am currently volunteering in this role', v.startDate && !v.endDate ? 'true' : '', { fill: 'current', control: 'checkbox' });
+    date(`${k}:start`, g, 'Start date', v.startDate, 'startDate');
+    date(`${k}:end`, g, 'End date', v.endDate, 'endDate');
+    text(`${k}:description`, g, 'Description', v.summary, 'description', 'volunteer.description');
+  }
 }
 
 function upwork(p, opts) {
@@ -283,7 +407,7 @@ function onlinejobs(p, opts) {
   addWork(out, p, 'onlinejobs');
   addSkills(out, p, 'Skills', 'Skills');
   const urls = out.fields.reduce((n, f) => n + findUrls(f.value).length, 0);
-  if (urls) out.warnings.push(`${urls} URL(s) in your text will show as "----------" to visitors without OnlineJobs Pro.`);
+  if (urls) out.warn(`${urls} URL(s) in your text will show as "----------" to visitors without OnlineJobs Pro.`);
   return out.result();
 }
 

@@ -9,7 +9,7 @@ resume mistakes.
 
 Local-only · free · no AI needed · never presses Save for you
 
-> **Status:** v0.1.0, free and open source. Live on [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/resumecho-one-resume-for/fnhfemaalmkecfpkaigbcdfjplnofpdb) and [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/resumecho-one-resume/). The Chrome Web Store listing is still in the works (the one-time developer fee is not paid yet); Chrome users can load it unpacked in about two minutes.
+> **Status:** v0.2.0 ([changelog](CHANGELOG.md)), free and open source. Live on [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/resumecho-one-resume-for/fnhfemaalmkecfpkaigbcdfjplnofpdb) and [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/resumecho-one-resume/). The Chrome Web Store listing is still in the works (the one-time developer fee is not paid yet); Chrome users can load it unpacked in about two minutes.
 > Website: https://marklesterb28.github.io/resumecho/ · [Privacy policy](https://marklesterb28.github.io/resumecho/site/privacy.html) · Bugs and ideas: [Issues](https://github.com/marklesterb28/resumecho/issues) · Support: [Ko-fi](https://ko-fi.com/marklesterb28) · [GitHub Sponsors](https://github.com/sponsors/marklesterb28).
 > The product plan is in [BRIEF.md](BRIEF.md).
 

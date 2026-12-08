@@ -26,16 +26,28 @@ const splitList = (s) => {
 };
 const compact =(o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null));
 
-export function profileForm({ profile, base = null, conf = {} }) {
+// onRoleAction(kind, savedRole): optional; adds Advice and Tailor buttons to each role.
+export function profileForm({ profile, base = null, conf = {}, onRoleAction = null }) {
   const low = (path) => conf[path] === 'low';
 
   const input = (label, value, path, { area = false, rows = 3, placeholder = '' } = {}) => {
     const el = area
       ? h('textarea', { rows, 'data-path': path, placeholder }, value || '')
       : h('input', { type: 'text', value: value || '', 'data-path': path, placeholder });
-    return h('label', { class: `rv-field${low(path) ? ' low' : ''}` },
+    const lab = h('label', { class: `rv-field${low(path) ? ' low' : ''}` },
       h('span', {}, label, low(path) ? chip('check', 'warn') : null), el);
+    if (low(path)) lab.append(fixRow(lab, el));
+    return lab;
   };
+
+  // Beside every yellow "check" tag: what it means and two buttons. Nothing changes until the user edits.
+  function fixRow(lab, el) {
+    const row = h('div', { class: 'fixrow' },
+      h('span', { class: 'small muted' }, 'The importer was not sure it read this right. Compare with the original on the left. Fix it if wrong, or press "This is right".'),
+      h('button', { type: 'button', class: 'small', onclick: () => { el.focus(); el.scrollIntoView?.({ block: 'center' }); } }, 'Fix this'),
+      h('button', { type: 'button', class: 'small', onclick: () => { lab.classList.remove('low'); lab.querySelector('.chip')?.remove(); row.remove(); } }, 'This is right'));
+    return row;
+  }
 
   const basics = profile.basics || {};
   const basicsBox = h('fieldset', {}, h('legend', {}, 'About you'),
@@ -58,18 +70,32 @@ export function profileForm({ profile, base = null, conf = {} }) {
 
   const workList = h('div');
   let added = 0;
+  // "Job 1", "Job 2"... in the order shown; renumbered after any add, move or remove.
+  function renumber() {
+    [...workList.querySelectorAll('[data-role]')].forEach((box, n) => {
+      const t = box.querySelector('[data-path$=".position"]')?.value.trim();
+      box.querySelector('legend').textContent = `Job ${n + 1}${t ? ` · ${t}` : ''}`;
+    });
+  }
+  // Grow a textarea to fit its text, so nothing is hidden behind a scrollbar.
+  function grow(ta) {
+    ta.style.height = 'auto';
+    if (ta.scrollHeight > 0) ta.style.height = `${ta.scrollHeight + 2}px`; // 0 while the form is not on screen yet
+  }
   const roleBox = (w, i) => {
     const box = h('fieldset', { class: 'rv-role' },
-      h('legend', {}, w.position || 'New role'),
+      h('legend', {}, 'Job'),
       h('div', { class: 'rv-two' }, input('Job title', w.position, `work.${i}.position`), input('Company', w.name, `work.${i}.name`)),
       h('div', { class: 'rv-three' }, input('Location', w.location, `work.${i}.location`),
         input('Start (YYYY-MM)', w.startDate, `work.${i}.startDate`), input('End (empty = present)', w.endDate, `work.${i}.endDate`)),
       input('Intro line (optional)', w.summary, `work.${i}.summary`),
       input('Bullets (one per line)', (w.highlights || []).join('\n'), `work.${i}.highlights`, { area: true, rows: Math.min(8, (w.highlights || []).length + 1) }),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'small', onclick: () => box.previousElementSibling && box.previousElementSibling.before(box) }, 'Move up'),
-        h('button', { type: 'button', class: 'small', onclick: () => box.nextElementSibling && box.nextElementSibling.after(box) }, 'Move down'),
-        h('button', { type: 'button', class: 'small', onclick: () => box.remove() }, 'Remove this role')));
+        onRoleAction ? h('button', { type: 'button', class: 'small', 'data-act': 'advice', onclick: () => onRoleAction('advice', JSON.parse(box.dataset.orig)) }, 'Advice') : null,
+        onRoleAction ? h('button', { type: 'button', class: 'small', 'data-act': 'tailor', onclick: () => onRoleAction('tailor', JSON.parse(box.dataset.orig)) }, 'Tailor to a job') : null,
+        h('button', { type: 'button', class: 'small', onclick: () => { box.previousElementSibling && box.previousElementSibling.before(box); renumber(); } }, 'Move up'),
+        h('button', { type: 'button', class: 'small', onclick: () => { box.nextElementSibling && box.nextElementSibling.after(box); renumber(); } }, 'Move down'),
+        h('button', { type: 'button', class: 'small', onclick: () => { box.remove(); renumber(); } }, 'Remove this role')));
     box.dataset.role = '1';
     // The item as it was, so fields the form does not show (per-site overrides, URLs) are kept.
     box.dataset.orig = JSON.stringify(w);
@@ -77,19 +103,53 @@ export function profileForm({ profile, base = null, conf = {} }) {
   };
   (profile.work || []).forEach((w) => workList.append(roleBox(w, added++)));
   const workBox = h('fieldset', {}, h('legend', {}, `Experience (${(profile.work || []).length} roles)`), workList,
-    h('button', { type: 'button', onclick: () => workList.append(roleBox({ highlights: [] }, added++)) }, 'Add a role'));
+    h('button', { type: 'button', onclick: () => { workList.append(roleBox({ highlights: [] }, added++)); renumber(); } }, 'Add a role'));
 
-  const listBox = h('fieldset', {}, h('legend', {}, 'Skills, certifications, education'),
-    input('Skills (one group per line: "Group: skill, skill")', (profile.skills || []).map((s) => `${s.name}: ${(s.keywords || []).join(', ')}`).join('\n'), 'skills', { area: true, rows: 5 }),
-    input('Certifications (Name | Issuer | Date | URL)', (profile.certificates || []).map((c) => [c.name, c.issuer || '', c.date || (c['x-inProgress'] ? 'in progress' : ''), c.url || ''].join(' | ')).join('\n'), 'certificates', { area: true, rows: 4 }),
-    input('Education (School | Area of study | Degree | Start | End)', (profile.education || []).map((e) => [e.institution, e.area || '', e.studyType || '', e.startDate || '', e.endDate || ''].join(' | ')).join('\n'), 'education', { area: true, rows: 2 }),
+  // Skills, certifications and education each get their own box, with the column order spelled out.
+  const skillsBox = h('fieldset', {}, h('legend', {}, 'Skills'),
+    h('p', { class: 'muted' }, 'Put each group on its own line, like "Support tools: Jira, Active Directory". Skills with no group can sit on one line, separated by commas.'),
+    input('Skills', (profile.skills || []).map((s) => `${s.name}: ${(s.keywords || []).join(', ')}`).join('\n'), 'skills', { area: true, rows: 5 }));
+  const certBox = h('fieldset', {}, h('legend', {}, 'Certifications'),
+    h('p', { class: 'muted' }, 'One per line, in this order: title | issuer | date | link. Write "in progress" instead of a date if you have not finished it.'),
+    input('Certifications', (profile.certificates || []).map((c) => [c.name, c.issuer || '', c.date || (c['x-inProgress'] ? 'in progress' : ''), c.url || ''].join(' | ')).join('\n'), 'certificates', { area: true, rows: 4 }));
+  const eduBox = h('fieldset', {}, h('legend', {}, 'Education'),
+    h('p', { class: 'muted' }, 'One per line, in this order: school | area of study | degree | start | end. If you finished college, you do not need to list high school.'),
+    input('Education', (profile.education || []).map((e) => [e.institution, e.area || '', e.studyType || '', e.startDate || '', e.endDate || ''].join(' | ')).join('\n'), 'education', { area: true, rows: 2 }));
+  const otherBox = h('fieldset', {}, h('legend', {}, 'Languages and projects'),
     input('Languages (Language: level)', (profile.languages || []).map((l) => `${l.language}: ${l.fluency || ''}`).join('\n'), 'languages', { area: true, rows: 2 }),
     input('Projects (Name | URL | Description)', (profile.projects || []).map((p) => [p.name, p.url || '', p.description || ''].join(' | ')).join('\n'), 'projects', { area: true, rows: 3 }));
-  for (const key of ['certificates', 'education']) {
-    if (Object.keys(conf).some((p) => p.startsWith(`${key}.`))) listBox.querySelector(`[data-path="${key}"]`).parentElement.classList.add('low');
+  for (const [key, box] of [['certificates', certBox], ['education', eduBox]]) {
+    if (!Object.keys(conf).some((p) => p.startsWith(`${key}.`))) continue;
+    box.querySelector(`[data-path="${key}"]`).parentElement.classList.add('low');
+    const lab = box.querySelector(`[data-path="${key}"]`).parentElement;
+    lab.querySelector('span').append(chip('check', 'warn'));
+    lab.append(fixRow(lab, lab.querySelector('[data-path]')));
   }
 
-  const el = h('form', { class: 'rv-form', onsubmit: (e) => e.preventDefault() }, basicsBox, rolesBox, workBox, listBox);
+  // No preferred roles yet: suggest your most recent distinct job titles. Nothing is filled until
+  // you press "Use these"; "Skip" removes the suggestion.
+  const titles = [...new Set((profile.work || []).map((w) => (w.position || '').trim()).filter(Boolean))].slice(0, MAX_PREFERRED_ROLES);
+  if (!roles.length && titles.length) {
+    const note = h('div', { class: 'suggest' },
+      h('p', {}, chip('suggested by Resumecho', 'warn'), ` From your most recent jobs: ${titles.join(', ')}. This is a guess from your resume, not something you wrote.`),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'small', onclick: () => {
+          titles.forEach((t, i) => { const f = rolesBox.querySelector(`[data-path="preferredRoles.${i}.title"]`); if (f) f.value = t; });
+          note.remove();
+        } }, 'Use these'),
+        h('button', { type: 'button', class: 'small', onclick: () => note.remove() }, 'Skip')));
+    rolesBox.querySelector('p').after(note);
+  }
+
+  const el = h('form', { class: 'rv-form', onsubmit: (e) => e.preventDefault() }, basicsBox, rolesBox, workBox, skillsBox, certBox, eduBox, otherBox);
+  renumber();
+  el.addEventListener('input', (e) => {
+    if (e.target.matches?.('textarea[data-path$=".highlights"]')) grow(e.target);
+    if (e.target.matches?.('[data-path$=".position"]')) renumber();
+  });
+  const growAll = () => el.querySelectorAll('textarea[data-path$=".highlights"]').forEach(grow);
+  growAll();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(growAll).observe(el); // sizes are known only once it is attached
 
   function read() {
     const v = (path) => el.querySelector(`[data-path="${path}"]`)?.value.trim() ?? '';

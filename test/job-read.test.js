@@ -64,7 +64,7 @@ test('the save code only reads the page and never acts on the site', () => {
 
 test('plain scripts and registration: job-read.js has no module syntax and loads before inline.js', () => {
   assert.doesNotMatch(src('lib/job-read.js').replace(/\/\/.*$/gm, ''), /^\s*(import|export)\s/m);
-  assert.match(src('lib/site-access.js'), /'lib\/fill-core\.js', 'lib\/job-read\.js', 'inline\.js'/);
+  assert.match(src('lib/site-access.js'), /'lib\/fill-core\.js', 'lib\/job-read\.js', 'lib\/interrupts\.js', 'lib\/auto-page\.js', 'inline\.js'/);
 });
 
 test('background saves through applications.js, from the sender tab only', () => {

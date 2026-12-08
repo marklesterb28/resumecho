@@ -30,6 +30,14 @@ export async function requestAccess(id) {
   return ok;
 }
 
+/** Ask for every site in one browser prompt (a chain of prompts would lose the click). */
+export async function requestAll() {
+  if (!available()) return false;
+  const ok = await api.permissions.request({ origins: SITE_IDS.flatMap(originsFor) });
+  if (ok) await syncScripts();
+  return ok;
+}
+
 export async function removeAccess(id) {
   if (!available()) return;
   await api.permissions.remove({ origins: originsFor(id) });
@@ -47,7 +55,7 @@ export async function syncScripts() {
       await api.scripting.registerContentScripts([{
         id: scriptId(id),
         matches: originsFor(id),
-        js: ['lib/fill-core.js', 'lib/job-read.js', 'inline.js'],
+        js: ['lib/fill-core.js', 'lib/job-read.js', 'lib/interrupts.js', 'lib/auto-page.js', 'inline.js', 'lib/guidance.js', 'guide.js'],
         runAt: 'document_idle',
         allFrames: false,
       }]);

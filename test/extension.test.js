@@ -10,7 +10,8 @@ const manifest = JSON.parse(read('manifest.json'));
 test('the extension asks for no site at install; each job site is optional', () => {
   assert.equal(manifest.host_permissions, undefined);
   assert.deepEqual(manifest.permissions.sort(), ['activeTab', 'scripting', 'storage']);
-  assert.deepEqual(manifest.optional_host_permissions, SITE_IDS.flatMap(originsFor));
+  // Plus one optional pattern for "fetch the ad from a link" on the Tailor tab: asked per site, only on a button press.
+  assert.deepEqual(manifest.optional_host_permissions, [...SITE_IDS.flatMap(originsFor), 'https://*/*']);
 });
 
 test('site patterns cover the domain and its subdomains only', () => {
@@ -27,7 +28,7 @@ test('the background worker is a module, for Chrome and Firefox', () => {
 test('content scripts are plain scripts: no import or export statements', () => {
   // They are injected with executeScript({ files }) and registered as content scripts,
   // where module syntax is a syntax error.
-  for (const f of ['lib/fill-core.js', 'lib/job-read.js', 'inline.js']) {
+  for (const f of ['lib/fill-core.js', 'lib/job-read.js', 'lib/interrupts.js', 'lib/auto-page.js', 'inline.js', 'lib/guidance.js', 'guide.js']) {
     const code = read(f).replace(/\/\/.*$/gm, '');
     assert.doesNotMatch(code, /^\s*(import|export)\s/m, f);
   }
@@ -37,7 +38,12 @@ test('the inline button never presses Save and keeps its UI closed to the page',
   const code = read('inline.js');
   assert.match(code, /attachShadow\(\{ mode: 'closed' \}\)/);
   assert.doesNotMatch(code, /\.submit\(|requestSubmit/);
-  assert.doesNotMatch(read('lib/fill-core.js'), /\.submit\(|requestSubmit|\.click\(\)/);
+  // fill-core may click only form controls (checkbox, switch, radio: `c.el`, `c.radios[..]`, `r`),
+  // and only when the state differs; plus the suggestion (`hit`) of a typeahead listbox, chosen from
+  // [role=listbox] [role=option] only and never a create-new one. Any other click, and any submit, fails here.
+  const core = read('lib/fill-core.js');
+  assert.doesNotMatch(core, /\.submit\(|requestSubmit/);
+  assert.doesNotMatch(core.replace(/\b(c\.el|c\.radios\[s\]|r|hit)\.click\(\)/g, ''), /\.click\(\)/);
 });
 
 test('the inline button container takes no clicks, so it cannot block other extensions', () => {

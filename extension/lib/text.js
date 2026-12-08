@@ -14,6 +14,9 @@ export function fmtRange(start, end) {
   return `${fmtMonth(start)} – ${end ? fmtMonth(end) : 'Present'}`;
 }
 
+/** The entry a rendered field belongs to: "work:acme:2021-01" for a role's fields, '' for page-wide ones. */
+export const entryOf = (key) => (key.includes(':') ? key.slice(0, key.lastIndexOf(':')) : '');
+
 /** Bullet list with a site's bullet mark. */
 export function bullets(lines, mark = '• ') {
   return (lines || []).map((l) => mark + l).join('\n');

@@ -140,7 +140,7 @@ test('PDF-style text without bullet characters splits at sentence ends', () => {
   assert.deepEqual(a.highlights, ['Weekend and after-hours coverage, often as the only engineer on the queue.', 'Closed 50 to 100 tickets a week.']);
   assert.equal(b.startDate, '2024');
   assert.equal(b.endDate, '2024');
-  assert.equal(r.confidence['work.1.endDate'], 'low');
+  assert.equal(r.confidence['work.1.endDate'], undefined);
 });
 
 test('ZIP reader handles stored and deflated entries', async () => {

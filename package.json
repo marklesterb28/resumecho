@@ -1,6 +1,6 @@
 {
   "name": "resumecho",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "One master resume, synced to your job-site profiles, tailored per job. Local-only, no AI needed.",
   "license": "AGPL-3.0-or-later",

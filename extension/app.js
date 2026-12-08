@@ -9,6 +9,7 @@ import { diff, wordDiff, snapshot } from './lib/diff.js';
 const localDate = (iso) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 import { lint, RULES } from './lib/lint.js';
 import { matchAd } from './lib/match.js';
+import { bareUrl, adTextFromHtml } from './lib/ad-url.js';
 import { suggestTailoring, applyTailoring } from './lib/tailor.js';
 import { validate, siteSettings } from './lib/profile.js';
 import { resumeElement } from './lib/resume.js';
@@ -21,6 +22,8 @@ import { workKey } from './lib/profile.js';
 import { SKILLS, SKILLS_CREDITS } from './data/skills.js';
 import * as access from './lib/site-access.js';
 import { planRun, currentStep } from './lib/run.js';
+import { datesFor } from './lib/date-detail.js';
+import { reportPanel, dateSelect, gapNotes } from './missing-ui.js';
 import { drawApplications } from './applications-tab.js';
 import { welcomeScreen } from './welcome.js';
 import { shouldShowWelcome } from './lib/welcome.js';
@@ -28,9 +31,11 @@ import { tourBar } from './tour.js';
 import { checklistBar, emptyState } from './checklist.js';
 import { checklist } from './lib/checklist.js';
 import { siteHelp } from './lib/site-help.js';
+import { noticeFor, isAccepted, acceptNotice, stopAuto, effectiveMode } from './lib/auto.js';
 import { shouldStartTour, tourView, nextStep, prevStep } from './lib/tour.js';
 
 const S = {
+  noticeSite: null, // the site whose automatic-mode risk notice is showing
   profile: null,
   snapshots: {},
   settings: { modes: {}, signedIn: {}, muted: [] },
@@ -55,7 +60,7 @@ async function loadAccess() {
 }
 
 const save = (key) => store.set(key, S[key]);
-const modeOf = (id) => S.settings.modes[id] || SITES[id].mode;
+const modeOf = (id) => effectiveMode(S.settings, id);
 const editUrl = (id) => siteSettings(S.profile, id).editUrl || SITES[id].editUrl;
 
 // ---- tabs ---------------------------------------------------------------------
@@ -65,9 +70,10 @@ const drawApps = () => drawApplications({
   versions: S.versions,
   printVersion: (v) => printResume(applyTailoring(S.profile, v)),
 });
-const TABS = { sync: drawSync, tailor: drawTailor, applications: drawApps, lint: drawLint, profile: drawProfile, about: drawAbout };
+const TABS = { sync: drawSync, tailor: drawTailor, applications: drawApps, profile: drawProfile, about: drawAbout };
 
 function showTab(name) {
+  if (name === 'lint') name = 'profile'; // Advice now lives on the Profile tab
   if (!TABS[name]) name = 'sync';
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
   for (const sec of document.querySelectorAll('.tab')) sec.hidden = sec.id !== `tab-${name}`;
@@ -171,29 +177,57 @@ function drawNoProfile(name) {
 // ---- sync -------------------------------------------------------------------------
 
 function siteStatus(id) {
-  const r = render(S.profile, id);
+  const r = render(S.profile, id, { dates: datesFor(S.settings, id) });
   const d = diff(r, S.snapshots[id]);
   return { r, d };
 }
 
+// A gap was fixed in place: save the master profile and redraw so the gap disappears.
+function appliedFix() {
+  save('profile');
+  toast('Saved to your master profile.');
+  drawSync();
+}
+
 function drawSync() {
   const el = section('sync');
+  const anyAccess = SITE_IDS.some((id) => S.access[id]);
+  const next = !access.available() ? 'Next step: pick a site below, press "Show fields", fill it, then press Save on the site yourself.'
+    : !anyAccess ? 'Next step: press "Allow Fill button on all sites" below (one browser prompt), or turn on a single site in its row.'
+    : SITE_IDS.some((id) => modeOf(id) === 'auto') ? 'Next step: press "Start automatic run" above.'
+    : 'Next step: open a site in a tab and press the ⇄ button in a field, or choose "Automatic" in the Mode column to let Resumecho run it.';
   el.append(
     h('h2', {}, 'Sync your profiles'),
-    h('p', { class: 'lead' }, 'Sign in to each site in this browser, open its edit page, and fill one field at a time: with the toolbar button, or with the small ⇄ button inside the field if you turned it on for that site. You always press Save on the site yourself. Mark a site as synced when you are done, and next time only the changes show up.'));
+    h('p', { class: 'lead' }, 'Sign in to each site in this browser, then let Resumecho fill it. Mark a site as synced when you are done, and next time only the changes show up.'),
+    h('p', { class: 'next-step' }, h('strong', {}, next)),
+    drawAuto());
   if (!Object.keys(S.snapshots).length) el.append(emptyState('Nothing synced yet',
     'This tab is where you send your profile to your job sites. Start with one: press "Show fields" on a site below to see exactly what would go in, then fill it on the site and press Save there yourself.',
     [[`Show fields for ${SITES[S.selectedSite].name}`, () => document.getElementById('site-fields')?.scrollIntoView({ block: 'start' }), true]]));
-  el.append(drawRun());
+  el.append(h('details', { class: 'panel' }, h('summary', {}, 'More: dates, missing data, fill order'),
+    h('div', { class: 'row small' }, h('strong', {}, 'Dates'),
+      h('label', { class: 'row small' }, 'Detail to fill (every site) ', dateSelect(S.settings, null, async () => { await save('settings'); drawSync(); })),
+      h('span', { class: 'muted' }, 'It only ever shortens a date. A site with only month and year never gets a day. Change one site in the table below.')),
+    reportPanel(S.profile, S.settings, appliedFix),
+    drawRun()));
 
   const rows = SITE_IDS.map((id) => {
     const s = SITES[id];
     const { r, d } = siteStatus(id);
     const status = d.status === 'never-synced' ? chip('never synced', 'info')
       : d.status === 'up-to-date' ? chip('up to date', 'ok') : chip(`${d.changes.length} change${d.changes.length > 1 ? 's' : ''}`, 'warn');
-    const mode = h('select', { 'aria-label': `${s.name} mode`, onchange: (e) => { S.settings.modes[id] = e.target.value; save('settings'); drawSync(); } },
+    const mode = h('select', { 'aria-label': `${s.name} mode`, onchange: async (e) => {
+      const v = e.target.value;
+      if (v === 'auto') { S.noticeSite = id; return drawSync(); } // the risk notice comes first; nothing changes until it is accepted
+      S.settings = stopAuto(S.settings, id);
+      S.settings.modes[id] = v;
+      S.noticeSite = null;
+      await save('settings');
+      drawSync();
+    } },
       h('option', { value: 'fill', selected: modeOf(id) === 'fill' }, 'Fill on click'),
-      h('option', { value: 'copy', selected: modeOf(id) === 'copy' }, 'Copy only'));
+      h('option', { value: 'copy', selected: modeOf(id) === 'copy' }, 'Copy only'),
+      h('option', { value: 'auto', selected: modeOf(id) === 'auto' }, 'Automatic (after a risk notice)'));
     // Inline Fill button: needs this one site allowed in the browser. Asking must be the first
     // thing the click does (the browser only allows it from a click).
     const inline = access.available()
@@ -216,18 +250,85 @@ function drawSync() {
       : h('span', { class: 'small muted' }, 'in the extension');
     const signed = h('input', { type: 'checkbox', checked: !!S.settings.signedIn[id], 'aria-label': `Signed in to ${s.name}`, onchange: async (e) => { S.settings.signedIn[id] = e.target.checked; await save('settings'); drawSync(); } });
     return h('tr', { class: S.selectedSite === id ? 'selected' : '' },
-      h('td', {}, h('strong', {}, s.name), r.warnings.length ? h('div', {}, chip(`${r.warnings.length} warning${r.warnings.length > 1 ? 's' : ''}`, 'bad')) : null),
+      h('td', {}, h('strong', {}, s.name), r.warnings.length ? h('div', {}, h('span', { title: `${r.warnings.length > 1 ? 'These are' : 'This is'} things ${s.name} may reject or cut, such as a text over its length limit or a date it only partly accepts. Press "Show fields" to see each one and which entry it belongs to.` }, chip(`${r.warnings.length} warning${r.warnings.length > 1 ? 's' : ''}`, 'bad')), ' ', h('button', { class: 'small', onclick: () => { S.selectedSite = id; drawSync(); document.getElementById('site-fields')?.scrollIntoView({ block: 'start' }); } }, 'What are these?')) : null),
       h('td', {}, h('label', { class: 'row' }, signed, 'signed in')),
       h('td', {}, h('a', { href: editUrl(id), target: '_blank', rel: 'noopener' }, 'Open edit page ↗')),
       h('td', {}, status, S.snapshots[id] ? h('div', { class: 'small muted' }, `last ${localDate(S.snapshots[id].takenAt)}`) : null),
       h('td', {}, mode),
+      h('td', {}, dateSelect(S.settings, id, async () => { await save('settings'); drawSync(); })),
       h('td', {}, inline),
       h('td', {}, h('button', { onclick: () => { S.selectedSite = id; drawSync(); } }, 'Show fields')));
   });
+  if (S.noticeSite) el.append(drawNotice(S.noticeSite));
+  if (access.available()) el.append(h('div', { class: 'row' },
+    h('button', { onclick: async () => {
+      try {
+        const ok = await access.requestAll();
+        toast(ok ? 'Fill button allowed on all sites. Reload any open site tab.' : 'Not allowed, so nothing changed.');
+      } catch (err) { toast(`Could not change access: ${err.message}`); }
+      await loadAccess();
+      drawSync();
+    } }, 'Allow Fill button on all sites'),
+    h('span', { class: 'small muted' }, 'One browser prompt for every site below. You can turn a site off again in its row.')));
   el.append(h('div', { class: 'panel table-wrap' }, h('table', {},
-    h('thead', {}, h('tr', {}, ['Site', 'Sign in', 'Edit page', 'Status', 'Mode', 'Fill button', ''].map((t) => h('th', {}, t)))),
+    h('thead', {}, h('tr', {}, ['Site', 'Sign in', 'Edit page', 'Status', 'Mode', 'Dates', 'Fill button', ''].map((t) => h('th', {}, t)))),
     h('tbody', {}, rows))));
   el.append(drawSiteDetail(S.selectedSite));
+}
+
+// The prominent start of automatic mode: what it is, which sites have it on, and one big Start button.
+function drawAuto() {
+  const onSites = SITE_IDS.filter((id) => modeOf(id) === 'auto');
+  const { steps } = planRun(S.profile, S.snapshots, S.settings);
+  const autoSteps = steps.filter((x) => x.mode === 'auto');
+  const panel = h('div', { class: 'panel note ok', id: 'auto-start' });
+  panel.append(h('h3', { style: 'margin:0 0 6px' }, 'Automatic mode: let Resumecho fill and save for you'),
+    h('ol', { class: 'small' },
+      h('li', {}, 'Turn it on for a site below. You read that site\'s risk notice first.'),
+      h('li', {}, 'Press "Start automatic run". Resumecho opens the site\'s edit page.'),
+      h('li', {}, 'Open the form you want updated (for example Add certification). A bar appears on the page: press "Run automatically" in it.'),
+      h('li', {}, 'It fills, presses Save only, checks the result, and moves to the next form at a human pace. Stop is always on the bar. It never presses Apply, Send, Connect or Post.')),
+    h('div', { class: 'row' }, ...SITE_IDS.map((id) => {
+      const on = modeOf(id) === 'auto';
+      if (id === 'onlinejobs' && !on) return h('span', { class: 'small muted' }, `${SITES[id].name}: copy only`);
+      return on
+        ? h('span', { class: 'row small' }, chip(`${SITES[id].name}: on`, 'ok'), h('button', { onclick: async () => { S.settings = stopAuto(S.settings, id); await save('settings'); drawSync(); } }, 'Turn off'))
+        : h('button', { onclick: () => { S.noticeSite = id; drawSync(); document.getElementById('auto-notice')?.scrollIntoView({ block: 'center' }); } }, `Turn on for ${SITES[id].name}`);
+    })),
+    h('div', { class: 'row', style: 'margin-top:8px' },
+      h('button', { class: 'primary', disabled: !autoSteps.length, onclick: async () => { await runMsg('start'); await runMsg('open'); } }, 'Start automatic run'),
+      h('span', { class: 'small muted' }, !onSites.length ? 'Turn it on for a site first.'
+        : autoSteps.length ? `${autoSteps.length} form${autoSteps.length > 1 ? 's' : ''} ready to run automatically.`
+          : 'Nothing to update, or tick "signed in" for that site in the table below.')));
+  return panel;
+}
+
+// Risk notice for automatic mode (BRIEF §3). Accepting needs the tick; it is kept per site and
+// asked again when that site's terms line changes. Declining or closing changes nothing.
+function drawNotice(id) {
+  const n = noticeFor(id);
+  const tick = h('input', { type: 'checkbox', 'aria-label': `I understand the risk of automatic mode on ${n.site}` });
+  const accept = h('button', { class: 'primary', disabled: true, onclick: async () => {
+    S.settings = acceptNotice(S.settings, id);
+    S.noticeSite = null;
+    await save('settings');
+    toast(`Automatic mode is on for ${n.site}. Next: press "Start automatic run" at the top of this tab.`);
+    drawSync();
+  } }, 'Turn on automatic mode');
+  tick.addEventListener('change', () => { accept.disabled = !tick.checked; });
+  return h('div', { class: 'panel note bad', id: 'auto-notice', role: 'alertdialog', 'aria-label': `Automatic mode risk notice for ${n.site}` },
+    h('strong', {}, `Automatic mode on ${n.site}`),
+    h('p', {}, n.warning),
+    h('p', { class: 'small' }, `What ${n.site} says: ${n.terms}`),
+    h('p', { class: 'small' }, 'You start every run. It fills a form, presses Save only, reads the result back, and moves on at a human pace. Stop is always visible. It never presses Apply, Send, Connect or Post, and a step that cannot be confirmed goes back to Fill on click.'),
+    h('label', { class: 'row' }, tick, `I understand and accept the risk for ${n.site}`),
+    h('div', { class: 'row' }, accept, h('button', { onclick: () => { S.noticeSite = null; drawSync(); } }, 'Not now')));
+}
+
+// Name of the job/certification/degree an entry key belongs to: the group of its first field.
+function entryLabel(r, entry) {
+  const f = r.fields.find((x) => x.key.startsWith(`${entry}:`));
+  return (f?.group || entry).split('|').join(' · ');
 }
 
 function drawSiteDetail(id) {
@@ -243,7 +344,12 @@ function drawSiteDetail(id) {
   panel.append(h('p', { class: 'small muted' }, s.terms));
   const help = siteHelp(s.name, { available: access.available() });
   if (help) panel.append(h('details', { class: 'note' }, h('summary', {}, help.title), help.lines.map((l) => h('p', { class: 'small tight' }, l))));
-  for (const w of r.warnings) panel.append(h('div', { class: 'note bad' }, w));
+  if (r.warnings.length) panel.append(h('p', { class: 'small muted' }, `Warnings are things ${s.name} may reject or shorten. Each line names the entry it belongs to.`));
+  for (const w of r.warnings) {
+    const label = w.entry ? entryLabel(r, w.entry) : '';
+    panel.append(h('div', { class: 'note bad' }, label ? h('strong', {}, `${label}: `) : null, w.reason));
+  }
+  panel.append(...gapNotes(S.profile, r.missing, appliedFix));
   for (const m of r.reminders) panel.append(h('div', { class: 'note' }, m));
   if (d.status === 'up-to-date') panel.append(h('div', { class: 'note' }, 'Nothing changed since the last sync.'));
   for (const c of d.changes.filter((c) => c.kind === 'removed')) {
@@ -303,7 +409,7 @@ function drawRun() {
       h('h3', { style: 'margin:0' }, 'Guided run'), h('span', { class: 'spacer' }),
       h('button', { class: 'primary', disabled: !steps.length, onclick: async () => { await runMsg('start'); await runMsg('open'); } }, 'Start guided run')),
       h('p', { class: 'small' }, steps.length
-        ? `${steps.length} edit form${steps.length > 1 ? 's' : ''} to update on ${sites} site${sites > 1 ? 's' : ''}. The run opens each site's edit page and tells you which form to open; you fill it (Fill whole form fills just that entry), check it and press Save on the site, then press Saved. Only then is that form marked as synced.`
+        ? `${steps.length} edit form${steps.length > 1 ? 's' : ''} to update on ${sites} site${sites > 1 ? 's' : ''}. The run opens each site's edit page and tells you which form to open; on Fill-on-click sites you fill it (Fill whole form fills just that entry), check it and press Save yourself, then press Saved; on automatic sites press "Run automatically" in the page bar instead. Only then is that form marked as synced.`
         : 'Nothing to update on the sites you are signed in to.'),
       skippedSites.length ? h('p', { class: 'small muted' }, `Not included until you tick "signed in": ${skippedSites.map((id) => SITES[id].name).join(', ')}.`) : null);
     return panel;
@@ -334,7 +440,7 @@ function drawRun() {
 }
 
 async function markSynced(id) {
-  S.snapshots[id] = snapshot(render(S.profile, id));
+  S.snapshots[id] = snapshot(render(S.profile, id, { dates: datesFor(S.settings, id) }));
   await save('snapshots');
   toast(`${SITES[id].name} marked as synced.`);
   drawSync();
@@ -345,19 +451,51 @@ async function markSynced(id) {
 function drawTailor() {
   const el = section('tailor');
   el.append(h('h2', {}, 'Tailor your resume to a job'),
-    h('p', { class: 'lead' }, 'Paste a job ad. The app finds the skills it asks for, checks your profile for evidence, and suggests what to move, show or hide. It never adds a skill you have not claimed: where something is missing, you decide whether to write it in.'));
+    h('p', { class: 'lead' }, 'Paste a job ad, or a link to one. The app finds the skills it asks for, checks your profile for evidence, and suggests what to move, show or hide. It never adds a skill you have not claimed: where something is missing, you decide whether to write it in.'));
   const ta = h('textarea', { rows: 10, placeholder: 'Paste the job ad here…', 'aria-label': 'Job ad' }, S.ad);
   el.append(h('div', { class: 'panel' }, ta, h('div', { class: 'row', style: 'margin-top:8px' },
     h('button', { class: 'primary', onclick: () => { S.ad = ta.value; runMatch(); } }, 'Check match'),
     h('button', { onclick: trySampleAd }, 'Try a sample ad'))));
-  if (S.match) el.append(drawMatch());
+  if (S.adLink) el.append(fetchAdPanel(S.adLink));
+  else if (S.match) el.append(drawMatch());
   else el.append(emptyState('No job ad yet',
     'This tab compares your profile with one job ad and suggests what to show first. Paste an ad above and press "Check match", or try the example.',
     [['Try a sample ad', trySampleAd, true]]));
 }
 
+// A bare link is not an ad. Ask first; fetch only on the button, one page, from this browser.
+function fetchAdPanel(url) {
+  const status = h('p', { class: 'small muted' });
+  const go = async () => {
+    status.textContent = 'Fetching…';
+    try {
+      const origin = `${url.origin}/*`;
+      const cp = globalThis.chrome && chrome.permissions;
+      if (cp && !(await cp.contains({ origins: [origin] })) && !(await cp.request({ origins: [origin] }))) {
+        status.textContent = `Not allowed. Open the page yourself, copy the ad text and paste it above.`;
+        return;
+      }
+      const res = await fetch(url.href, { credentials: 'omit' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = adTextFromHtml(await res.text());
+      if (text.length < 200) throw new Error('page has no readable ad text (it may need a sign-in or build itself in the browser)');
+      S.ad = text;
+      runMatch();
+    } catch (e) {
+      status.textContent = `Could not read that page (${e.message}). Open it, copy the ad text and paste it above instead.`;
+    }
+  };
+  return h('div', { class: 'panel' },
+    h('p', {}, h('strong', {}, 'That is a link, not an ad. '), `Fetch the ad from ${url.hostname}?`),
+    h('p', { class: 'small muted' }, 'Resumecho loads that one page from your own browser, only when you press the button. The browser asks you to allow that site first. Nothing is sent anywhere else. If the page needs a sign-in, paste the text instead.'),
+    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: go }, 'Fetch the ad')), status);
+}
+
 function runMatch() {
   if (!S.ad.trim()) return toast('Paste a job ad first.');
+  const link = bareUrl(S.ad);
+  if (link) { S.match = null; S.adLink = link; return drawTailor(); }
+  S.adLink = null;
   S.match = matchAd(S.profile, S.ad);
   S.tailorAI = null;
   S.cpTailor = false;
@@ -448,13 +586,16 @@ function printResume(p) {
 
 // ---- advice (linter) ---------------------------------------------------------
 
-function drawLint() {
-  const el = section('lint');
+// Redraw only the advice panel, so unsaved edits in the form below are kept.
+function redrawAdvice() { document.getElementById('advice')?.replaceWith(adviceSection()); }
+
+function adviceSection() {
+  const el = h('details', { class: 'panel', id: 'advice', open: S.adviceOpen !== false, ontoggle: (e) => { S.adviceOpen = e.target.open; } });
   const findings = lint(S.profile, { muted: S.settings.muted });
-  el.append(h('h2', {}, 'Resume advice'),
+  el.append(h('summary', {}, h('strong', {}, `Resume advice (${findings.length})`)),
     h('p', { class: 'lead' }, `${findings.length} thing${findings.length === 1 ? '' : 's'} to look at. Each one says why it matters and what to do. Rules are advice, not law: mute any that do not fit you.`));
   const order = { error: 0, warn: 1, info: 2 };
-  const box = h('div', { class: 'panel' });
+  const box = h('div');
   for (const f of findings.sort((a, b) => order[a.severity] - order[b.severity])) {
     box.append(h('div', { class: `finding ${f.severity}` },
       h('div', { class: 'row' }, chip(f.severity, f.severity === 'error' ? 'bad' : f.severity === 'warn' ? 'warn' : 'info'), h('strong', {}, f.title), h('span', { class: 'small muted' }, f.where + (f.detail ? ` · ${f.detail}` : '')),
@@ -467,8 +608,9 @@ function drawLint() {
   el.append(box);
   el.append(drawRewriteRole(findings));
   if (S.settings.muted.length) {
-    el.append(h('div', { class: 'panel small' }, 'Muted: ', S.settings.muted.map((id) => h('button', { onclick: () => unmute(id), style: 'margin:2px' }, `${RULES.find((r) => r.id === id)?.title || id} ✕`))));
+    el.append(h('div', { class: 'small' }, 'Muted: ', S.settings.muted.map((id) => h('button', { onclick: () => unmute(id), style: 'margin:2px' }, `${RULES.find((r) => r.id === id)?.title || id} ✕`))));
   }
+  return el;
 }
 
 // Optional chatbot rewrite of one role's bullets (copy prompt). Accepted lines change the master profile.
@@ -476,7 +618,7 @@ function drawRewriteRole(findings) {
   const work = S.profile.work || [];
   const prefix = (w) => `${w.position} | ${w.name}`;
   const countFor = (w) => findings.filter((f) => f.where === prefix(w) || f.where.startsWith(`${prefix(w)}, bullet`)).length;
-  const select = h('select', { 'aria-label': 'Role to rewrite', onchange: (e) => { S.cpRole = e.target.value === '' ? null : Number(e.target.value); drawLint(); } },
+  const select = h('select', { 'aria-label': 'Role to rewrite', onchange: (e) => { S.cpRole = e.target.value === '' ? null : Number(e.target.value); redrawAdvice(); } },
     h('option', { value: '' }, 'Pick a role…'),
     work.map((w, i) => h('option', { value: String(i), selected: S.cpRole === i }, `${w.position} | ${w.name}${countFor(w) ? ` (${countFor(w)} to look at)` : ''}`)));
   const wrap = h('div', {}, h('div', { class: 'panel row' },
@@ -493,14 +635,14 @@ function drawRewriteRole(findings) {
       const next = structuredClone(S.profile);
       const role = next.work.find((x) => workKey(x) === workKey(w));
       for (const c of changes) if (role && c.slot.kind === 'bullet') role.highlights[c.slot.i] = c.text;
-      if (await setProfile(next)) { S.cpRole = null; drawLint(); }
+      if (await setProfile(next)) { S.cpRole = null; drawProfile(); }
     },
   }));
   return wrap;
 }
 
-async function mute(id) { S.settings.muted = [...new Set([...S.settings.muted, id])]; await save('settings'); drawLint(); }
-async function unmute(id) { S.settings.muted = S.settings.muted.filter((x) => x !== id); await save('settings'); drawLint(); }
+async function mute(id) { S.settings.muted = [...new Set([...S.settings.muted, id])]; await save('settings'); redrawAdvice(); }
+async function unmute(id) { S.settings.muted = S.settings.muted.filter((x) => x !== id); await save('settings'); redrawAdvice(); }
 
 // ---- profile ------------------------------------------------------------------
 
@@ -535,7 +677,19 @@ function drawProfile() {
     S.settings.profileReviewed ? null : h('div', { class: 'row gap-top' },
       h('span', { class: 'small muted' }, 'Read it over below. When it looks right:'),
       h('button', { onclick: async () => { await markReviewed(); drawProfile(); drawChrome(); } }, 'Looks good, I checked it'))));
-  el.append(profileEditor());
+  el.append(adviceSection(), profileEditor());
+}
+
+// Buttons beside each role. Advice opens the advice panel on that role; Tailor goes to the
+// job-ad matcher (it works on the whole resume, so the role only picks the way in).
+function roleAction(kind, role) {
+  if (kind === 'tailor') return showTab('tailor');
+  const i = (S.profile.work || []).findIndex((x) => workKey(x) === workKey(role));
+  if (i < 0) return; // a role not saved yet has no advice
+  S.cpRole = i;
+  S.adviceOpen = true;
+  redrawAdvice();
+  document.getElementById('advice')?.scrollIntoView({ block: 'start' });
 }
 
 // Edit the saved profile as a form or as one big text box (JSON). Edits carry over when
@@ -547,7 +701,7 @@ function profileEditor() {
   const body = h('div');
   let current;
   if (mode === 'form') {
-    const f = profileForm({ profile: draft, base: S.profile });
+    const f = profileForm({ profile: draft, base: S.profile, onRoleAction: roleAction });
     body.append(h('p', { class: 'small muted' }, 'Per-site settings and any fields this form does not show are kept as they are. Switch to Text box to see or change them.'), f.el);
     current = () => f.read();
   } else {

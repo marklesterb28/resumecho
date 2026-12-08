@@ -201,3 +201,11 @@ select { max-width: 100%; }
 .tight { margin: 6px 0; }
 .flush-top { margin-top: 0; }
 .gap-top { margin-top: 8px; }
+
+.fixrow{display:flex;flex-wrap:wrap;gap:.5em;align-items:center;margin-top:.3em}
+.gapgroup{margin:.4rem 0}
+.gaprow{padding:.3em 0;border-top:1px solid var(--line,#8884)}
+.gapjob{flex:1 1 14em}
+.rv-orig summary{cursor:pointer;font-weight:bold;margin-bottom:.4rem}
+.rv-orig mark{background:var(--warn);color:#000;border-radius:2px}
+.rv-grid.rv-collapsed{grid-template-columns:minmax(0,1fr)}

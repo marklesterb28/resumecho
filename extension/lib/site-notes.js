@@ -30,6 +30,11 @@
 //
 // quirks   things to know when filling (shown to the user, used by the fill adapter later)
 // noField  what the site has no field for, and where that information goes instead
+// nuances  prompts the site shows that are not plain fields (ticket 06), told to the user, never clicked
+//            where, what, advice  plain words for the user
+//            safeToAct            true: Resumecho may handle it itself; false: only the user decides
+//            appears              a regex source, tested against the open form's text to pick when to show it
+// entryList  where the user's own list of entries is (pages: path regexes); read only on the user's click
 
 const BASE = {
   linkedin: {
@@ -45,9 +50,29 @@ const BASE = {
     fields: {
       headline: { max: 220, verified: true, format: 'line' },
       about: { max: 2600, verified: true, format: 'paragraph' },
-      'work.title': { max: 100, verified: false, format: 'line' },
+      'work.title': { max: 100, verified: true, format: 'line' },
       'work.description': { max: 2000, verified: true, format: 'bullets', mark: '• ' },
-      'project.description': { max: 2000, verified: false, format: 'paragraph' },
+      'project.description': { max: 2000, verified: true, format: 'paragraph' },
+      // Measured live 2026-12-07 (docs/research/linkedin-fields.md). The contact limit has no renderer
+      // field yet; it is recorded here for when that form is filled.
+      'course.name': { max: 255, verified: true, format: 'line' },
+      'course.number': { max: 25, verified: true, format: 'line' },
+      'award.title': { max: 255, verified: true, format: 'line' },
+      'award.issuer': { max: 255, verified: true, format: 'line' },
+      'award.description': { max: 2000, verified: true, format: 'paragraph' },
+      'publication.title': { max: 255, verified: true, format: 'line' },
+      'publication.publisher': { max: 255, verified: true, format: 'line' },
+      'publication.description': { max: 2000, verified: true, format: 'paragraph' },
+      'testScore.title': { max: 255, verified: true, format: 'line' },
+      'testScore.score': { max: 20, verified: true, format: 'line' },
+      'testScore.description': { max: 2000, verified: true, format: 'paragraph' },
+      'volunteer.description': { max: 2000, verified: true, format: 'paragraph' },
+      'project.name': { max: 255, verified: true, format: 'line' },
+      'cert.credentialId': { max: 80, verified: true, format: 'line' },
+      'education.grade': { max: 80, verified: true, format: 'line' },
+      'education.activities': { max: 500, verified: true, format: 'paragraph' },
+      'education.description': { max: 1000, verified: true, format: 'paragraph' },
+      'contact.address': { max: 220, verified: true, format: 'line' },
       skills: { maxItems: 100, verified: true, format: 'list' },
     },
     quirks: [
@@ -58,6 +83,45 @@ const BASE = {
     ],
     noField: [
       'No separate client field: a contractor\'s client goes on the first line of the description.',
+    ],
+    entryList: { pages: ['/details/experience'] },
+    nuances: [
+      { where: 'Add language form', appears: 'Duolingo', safeToAct: false,
+        what: 'Offers "Add Duolingo Score" (a link out of LinkedIn that shares data with a third party).',
+        advice: 'Optional. Worth it only if you took the Duolingo English Test and want a verified badge. Resumecho never clicks it.' },
+      { where: 'Language proficiency', appears: 'Native or bilingual proficiency|Professional working proficiency', safeToAct: true,
+        what: 'LinkedIn has five levels, not your resume\'s wording.',
+        advice: 'Resumecho maps your fluency onto the five. Check the level when it is not obvious.' },
+      { where: 'Experience and education forms', appears: 'Notify network', safeToAct: false,
+        what: 'A "Notify network" switch, off by default.',
+        advice: 'Keep it off so a bulk update does not spam your connections. Resumecho never switches it on.' },
+      { where: 'New role form', appears: 'End current position', safeToAct: false,
+        what: 'An extra box "End current position as of now" appears while "I currently work here" is ticked.',
+        advice: 'Never tick it: it ends your existing job on your profile. Resumecho never ticks it.' },
+      { where: 'Role form, Highlights', appears: 'Upgrade to Premium', safeToAct: false,
+        what: 'An inline "Upgrade to Premium" link beside Highlights.',
+        advice: 'Skip unless you have Premium. It is a link, not a blocker.' },
+      { where: 'Project form', appears: 'Associated with', safeToAct: true,
+        what: '"Associated with" lists your own roles and schools.',
+        advice: 'Pick the matching role.' },
+      { where: 'Contact info', appears: 'Restart Premium|Premium trial|1-month free trial', safeToAct: false,
+        what: 'A Premium offer banner.',
+        advice: 'Ignore it. It is a banner, not a blocker.' },
+      { where: 'Project form', appears: 'Add contributor', safeToAct: false,
+        what: '"Add contributor" tags your connections and notifies them.',
+        advice: 'Leave it alone.' },
+      { where: 'Banner camera menu', appears: 'Create a slideshow', safeToAct: false,
+        what: '"Create a slideshow" is a Premium feature.',
+        advice: 'Skip unless you have Premium.' },
+      { where: 'About', appears: 'Writing suggestions', safeToAct: false,
+        what: '"Writing suggestions" is a Premium feature.',
+        advice: 'Skip unless you have Premium.' },
+      { where: 'Profile photo', appears: 'Open to work|Add frame|Frames', dialogOnly: true, safeToAct: false,
+        what: 'Frames and filters in the photo editor.',
+        advice: 'A plain photo is the safe professional default. A frame such as "Open to work" changes how recruiters read your profile, so you decide.' },
+      { where: 'Skills', appears: 'Suggested based on your profile', safeToAct: true,
+        what: 'Suggested skill chips under "Suggested based on your profile".',
+        advice: 'Add only those your resume proves. The first three listed show on your profile.' },
     ],
   },
   indeed: {
@@ -205,6 +269,8 @@ function inherit(id, extra) {
     fields: base.fields,
     quirks: [...base.quirks, ...extra.quirks],
     noField: [...base.noField, ...extra.noField],
+    nuances: base.nuances || [],
+    entryList: base.entryList || null,
   };
 }
 
@@ -226,6 +292,11 @@ export function fieldNote(id, key) {
 /** Where a job ad is on a site's pages (see "job" above), or null. Accepts a notes id or a renderer id. */
 export function jobFor(id) {
   return notesFor(id)?.job || null;
+}
+
+/** The nuances (non-field prompts) for one site, or []. */
+export function nuancesFor(id) {
+  return notesFor(id)?.nuances || [];
 }
 
 /** Character and item limits only, in the shape sites.js has always used. */

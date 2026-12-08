@@ -7,6 +7,9 @@ import { SITES, SITE_IDS, siteForUrl, FIELD_FINDERS } from './lib/sites.js';
 import { render } from './lib/renderers.js';
 import { diff } from './lib/diff.js';
 import { siteSettings } from './lib/profile.js';
+import { datesFor } from './lib/date-detail.js';
+import { effectiveMode } from './lib/auto.js';
+import { dateSelect } from './missing-ui.js';
 
 const root = document.getElementById('root');
 const openApp = () => chrome.runtime.openOptionsPage();
@@ -34,14 +37,16 @@ async function main() {
     return;
   }
 
-  const mode = settings.modes?.[site.id] || site.mode;
-  const r = render(profile, site.id);
+  const mode = effectiveMode(settings, site.id) === 'copy' ? 'copy' : 'fill'; // level A fills too; its Run lives in the app and the bar
+  const r = render(profile, site.id, { dates: datesFor(settings, site.id) });
   const d = diff(r, snapshots[site.id]);
   const changed = new Set(d.changes.map((c) => c.key));
   root.append(h('h3', { style: 'margin:8px 0 2px' }, site.name),
     h('p', { class: 'small muted', style: 'margin:0 0 6px' }, mode === 'fill'
       ? 'Click into a field on the page, open this popup, press Fill. Then check it and press Save on the page yourself.'
       : 'Copy-only mode for this site: copy a field and paste it into the page. (Change this in the app.)'));
+  root.append(h('label', { class: 'row small' }, 'Dates ', dateSelect(settings, site.id, async () => { await store.set('settings', settings); location.reload(); })));
+  for (const g of r.missing) root.append(h('div', { class: `note small${g.required ? ' bad' : ''}` }, g.reason));
   for (const m of r.reminders.slice(0, 2)) root.append(h('div', { class: 'note small' }, m));
 
   if (mode === 'fill' && r.fields.some((f) => f.fill)) root.append(await wholeForm(tab, r, step?.site === site.id ? step.entry : null));

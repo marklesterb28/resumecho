@@ -6,6 +6,8 @@
 // the live site; the renderer warns on them but they are not authoritative.
 //
 // mode: 'fill'  user clicks Fill, the extension fills the focused or matched field, the user saves.
+//       'auto'  level A: the run fills, presses Save only, and reads back, at human pace. Only counts
+//               after the user accepts that site's risk notice (lib/auto.js effectiveMode).
 //       'copy'  no automation by default; copy buttons only (user can opt in to fill).
 
 import { limitsFor } from './site-notes.js';
@@ -18,7 +20,7 @@ export const SITES = {
     hosts: ['linkedin.com'],
     editUrl: 'https://www.linkedin.com/in/me/',
     mode: 'fill',
-    terms: 'User Agreement §8.2 bans bots and extensions that automate activity. The extension fills only on your click and never saves.',
+    terms: 'User Agreement §8.2 bans bots and extensions that automate activity. By default the extension fills only on your click and you press Save. In automatic mode (your choice, per site) it also presses Save for you, so your account may be restricted: that risk is yours.',
     reminders: [
       'Every edit form has "Notify network": check it is OFF before you press Save.',
       'Long text typed into LinkedIn can lose letters: read the field back before saving (the extension checks this for you).',
@@ -103,11 +105,50 @@ export function siteForUrl(url) {
 //   Indeed    "Summary" (rich text); experience "Job title", "Company", "Location", "Description"
 //   Jobstreet "Summary"; career history "Job title", "Company name", "Description (recommended)"
 //   OnlineJobs "Profile description*"
+//   LinkedIn forms (docs/research/linkedin-fields.md, measured 2026-12-07): education "School", "Degree",
+//             "Field of study", "Start date", "End date", "Grade, maximum 80 characters", "Activities and
+//             societies, maximum 500 characters"; certification "Name", "Issuing organization", "Credential ID",
+//             "Credential URL"; project "Project name"; language "Language", "Proficiency level"; skill "Skill";
+//             contact "Address", "Website URL", "Website type"; course, award, publication, test score, volunteer.
+//
+// One rule: every pattern is anchored to the start of the label, and no label reaches two keys
+// (test/linkedin-render.test.js checks a table of real labels). A finder sees a label, not a form, so a
+// label shared by several forms ("Title", "Organization") reaches one key; the filler knows which form is open.
 export const FIELD_FINDERS = {
-  headline: { labels: [/^headline/i, /^title/i, /^your title/i, /professional title/i] },
-  about: { labels: [/^about/i, /^summary/i, /overview/i, /personal summary/i, /description/i] },
-  title: { labels: [/^title/i, /job title/i, /role/i, /position/i] },
-  company: { labels: [/company/i, /organi[sz]ation/i, /employer/i] },
-  description: { labels: [/description/i, /^highlights/i, /summary/i, /responsibilit/i] },
-  location: { labels: [/location/i, /city/i] },
+  headline: { labels: [/^headline/i, /^your title/i, /^professional title/i] },
+  about: { labels: [/^about/i, /^summary/i, /^profile overview/i, /^overview/i, /^personal summary/i, /^profile description/i] },
+  title: { labels: [/^(job )?title/i, /^position/i, /^role/i] },
+  company: { labels: [/^company/i, /^organi[sz]ation\b/i, /^employer/i] },
+  description: { labels: [/^description/i, /^highlights/i, /^responsibilit/i] },
+  location: { labels: [/^location(?! type)/i, /^city/i] },
+  locationType: { labels: [/^location type/i] },
+  employmentType: { labels: [/^employment type/i] },
+  school: { labels: [/^school/i] },
+  degree: { labels: [/^degree/i] },
+  fieldOfStudy: { labels: [/^field of study/i] },
+  grade: { labels: [/^grade/i] },
+  activities: { labels: [/^activities/i] },
+  startDate: { labels: [/^start date/i] },
+  endDate: { labels: [/^end date/i] },
+  issueDate: { labels: [/^issue date/i] },
+  expirationDate: { labels: [/^expiration date/i] },
+  publicationDate: { labels: [/^publication date/i] },
+  current: { labels: [/^i am currently (working|volunteering)/i] },
+  credentialName: { labels: [/^name\*?$/i] },
+  issuer: { labels: [/^issuing/i, /^issuer/i] },
+  credentialId: { labels: [/^credential id/i] },
+  credentialUrl: { labels: [/^credential url/i] },
+  projectName: { labels: [/^project name/i] },
+  courseName: { labels: [/^course name/i] },
+  courseNumber: { labels: [/^number/i] },
+  publisher: { labels: [/^publication\/publisher/i, /^publisher/i] },
+  publicationUrl: { labels: [/^publication url/i] },
+  score: { labels: [/^score/i] },
+  cause: { labels: [/^cause/i] },
+  skill: { labels: [/^skill\b/i] },
+  language: { labels: [/^language\b/i] },
+  proficiency: { labels: [/^proficiency/i] },
+  address: { labels: [/^address/i] },
+  website: { labels: [/^website url/i] },
+  websiteType: { labels: [/^website type/i] },
 };

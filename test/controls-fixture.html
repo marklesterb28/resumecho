@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Controls fixture</title></head>
+<body>
+  <!-- A stand-in for LinkedIn's Add experience form (docs/research/linkedin-fields.md section 13):
+       native selects with a placeholder first option, a month/year pair per date under one legend,
+       "I currently work here" that hides the end date, a switch, a radio group.
+       Ids are for the tests only; the filler must find everything by label text. -->
+  <div role="dialog" aria-modal="true">
+    <form>
+      <div><label for="jt">Job title*</label><input id="jt" type="text"></div>
+      <div><label for="et">Employment type</label>
+        <select id="et"><option value="">Please select</option><option value="ft">Full-time</option><option value="pt">Part-time</option>
+          <option value="se">Self-employed</option><option value="fl">Freelance</option><option value="ct">Contract</option></select></div>
+      <div><label for="lt">Location type</label>
+        <select id="lt"><option value="">Please select</option><option>On-site</option><option>Hybrid</option><option>Remote</option></select></div>
+      <div><input id="cw" type="checkbox" checked><label for="cw">I currently work here</label></div>
+      <fieldset id="start"><legend>Start date*</legend>
+        <div><label for="sm">Month</label><select id="sm"></select></div>
+        <div><label for="sy">Year</label><select id="sy"></select></div>
+      </fieldset>
+      <fieldset id="end" hidden><legend>End date*</legend>
+        <div><label for="em">Month</label><select id="em"></select></div>
+        <div><label for="ey">Year</label><select id="ey"></select></div>
+      </fieldset>
+      <div><input id="nn" type="checkbox" role="switch"><label for="nn">Notify network</label></div>
+      <div id="aria-switch" role="switch" aria-checked="false" aria-label="Open to remote" tabindex="0"></div>
+      <fieldset><legend>Patent status</legend>
+        <label><input type="radio" name="ps" value="1"> Patent issued</label>
+        <label><input type="radio" name="ps" value="2"> Patent pending</label>
+      </fieldset>
+    </form>
+  </div>
+  <script>
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    for (const [m, y] of [['sm', 'sy'], ['em', 'ey']]) {
+      document.getElementById(m).innerHTML = '<option value="">Month</option>' + months.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
+      let years = '<option value="">Year</option>';
+      for (let n = 2026; n >= 1990; n--) years += `<option value="${n}">${n}</option>`;
+      document.getElementById(y).innerHTML = years;
+    }
+    // Like LinkedIn: ticking "I currently work here" hides the end date.
+    const cw = document.getElementById('cw');
+    const sync = () => { document.getElementById('end').hidden = cw.checked; };
+    cw.addEventListener('change', sync);
+    sync();
+    document.getElementById('aria-switch').addEventListener('click', (e) => {
+      const el = e.currentTarget;
+      el.setAttribute('aria-checked', el.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+    });
+    // Like React: count the events the page sees.
+    window.events = [];
+    for (const t of ['input', 'change']) document.addEventListener(t, (e) => window.events.push(`${t}:${e.target.id}`));
+    window.clicks = [];
+    document.addEventListener('click', (e) => window.clicks.push(e.target.id || e.target.tagName));
+  </script>
+</body>
+</html>

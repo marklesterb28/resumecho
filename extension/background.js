@@ -12,7 +12,9 @@ import { diff } from './lib/diff.js';
 import { syncScripts } from './lib/site-access.js';
 import { shouldOpenOnInstall } from './lib/install.js';
 import { runAction, currentStep } from './lib/run.js';
+import { effectiveMode } from './lib/auto.js';
 import * as applications from './lib/applications.js';
+import { nuancesFor, notesFor } from './lib/site-notes.js';
 import { jobConfigFor, applySave } from './lib/save-job.js';
 import * as R from './lib/reminders.js';
 import { load as loadApplications } from './lib/applications.js';
@@ -75,7 +77,7 @@ async function fieldsFor(url) {
   return {
     ok: true,
     site: { id: site.id, name: site.name },
-    mode: settings.modes?.[site.id] || site.mode,
+    mode: effectiveMode(settings, site.id),
     fields: r.fields.filter((f) => f.fill).map(({ key, group, label, value, fill, limit, over }) => ({ key, group, label, value, fill, limit, over })),
     changed,
     finders: Object.fromEntries(Object.entries(FIELD_FINDERS).map(([type, f]) => [type, f.labels.map((re) => re.source)])),
@@ -95,7 +97,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     // the popup: never navigate away from the app; use the run's own tab.
     const fromSite = sender.tab && !String(sender.url || '').startsWith(chrome.runtime.getURL(''));
     if (msg.action === 'open') openStep(fromSite ? sender.tab.id : undefined).then(done, fail);
-    else runAction(msg.action, io).then(done, fail);
+    else runAction(msg.action, io, msg.payload).then(done, fail);
     return true;
   }
   // Save this job (tracker ticket 4): the page asks where the job ad is, then sends what it read on the user's click.
@@ -109,6 +111,20 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       if (r.ok && !r.duplicate) await applications.save(r.state);
       reply({ ok: r.ok, duplicate: !!r.duplicate, reason: r.reason });
     })().catch((e) => reply({ ok: false, reason: String(e.message || e) }));
+    return true;
+  }
+  // Guidance (ticket 06): the site's nuances and the master profile's jobs. Carries no page text in.
+  if (msg?.type === 'resumecho:guidance') {
+    (async () => {
+      const site = siteForUrl(sender.tab?.url || msg.url);
+      if (!site) return { ok: false, reason: 'not-a-site' };
+      const profile = await store.get('profile');
+      const jobs = (profile?.work || []).map((w) => ({
+        title: w.position || '', company: w.name || '', startYear: Number(String(w.startDate || '').slice(0, 4)) || null,
+        endYear: Number(String(w.endDate || '').slice(0, 4)) || null,
+      })).filter((j) => j.title && j.company);
+      return { ok: true, siteId: site.id, nuances: nuancesFor(site.id), entryList: notesFor(site.id)?.entryList || null, jobs };
+    })().then(reply, (e) => reply({ ok: false, reason: String(e.message || e) }));
     return true;
   }
   if (msg?.type === 'resumecho:open-app') {

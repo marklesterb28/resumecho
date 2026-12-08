@@ -40,7 +40,8 @@ switch (cmd) {
         const lim = f.limit ? ` [${f.value.length}/${f.limit}${f.over ? ' OVER' : ''}]` : '';
         console.log(`-- ${f.label}${lim}${f.fill ? '' : ' (copy)'}\n${f.value}`);
       }
-      for (const w of r.warnings) console.log(`! ${w}`);
+      for (const w of r.warnings) console.log(`! ${w.reason}`);
+      for (const m of r.missing) console.log(`${m.required ? '!!' : '?'} ${m.reason}`);
       for (const m of r.reminders) console.log(`> ${m}`);
     }
     break;

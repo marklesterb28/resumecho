@@ -80,7 +80,12 @@ function parseRoleHeader(text, role, conf, path) {
   // Location: the last place-like part, never the part that has to be the title or company.
   const first = role.position && role.name ? 0 : 1;
   const locs = parts.map((p, i) => i).filter((i) => i >= first && looksLikeLocation(parts[i]) && parts[i].split(/\s+/).length <= 4);
-  if (locs.length) role.location = parts.splice(locs[locs.length - 1], 1)[0];
+  if (locs.length) {
+    // "Miami, FL | remote": every place-like part is part of the location.
+    const places = locs.map((i) => parts[i]);
+    parts = parts.filter((p, i) => !locs.includes(i));
+    role.location = places.join(', ');
+  }
   if (!role.position && parts[0]) role.position = parts.shift();
   if (!role.name && parts[0]) role.name = parts.shift() + (via.length ? ` (${via.join(', ')})` : '');
   if (parts.length) { role.location = [...parts, role.location].filter(Boolean).join(', '); conf[`${path}.location`] = 'low'; }
@@ -114,7 +119,6 @@ function parseWork(lines, conf) {
       const end = range ? normDate(range[2]) : normDate(single[2]);
       if (end) role.endDate = end;
       work.push(role);
-      if (single) conf[`${path()}.endDate`] = 'low';
       const all = [...line.matchAll(new RegExp(RANGE_RE.source, 'gi'))];
       if (all.length > 1) {
         conf[`${path()}.startDate`] = 'low';

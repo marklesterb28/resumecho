@@ -136,7 +136,7 @@ test('an over-long work description is trimmed to the site limit, with a warning
   const f = field(r, `${workKey(p.work[0])}:description`);
   assert.ok(f.value.length <= 2000, `got ${f.value.length}`);
   assert.equal(f.over, undefined);
-  assert.ok(r.warnings.some((w) => /left out \d+ bullet/i.test(w)));
+  assert.ok(r.warnings.some((w) => /left out \d+ bullet/i.test(w.reason)));
   assert.match(f.value, /Resolve 40 tickets/);
 });
 

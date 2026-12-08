@@ -8,7 +8,14 @@ export function welcomeScreen({ onSample, onImport, onSkip }) {
     h('ul', {}, [
       'Everything stays on this computer. Nothing is sent anywhere.',
       'There is no account to make and nothing to pay to start.',
-      'You press Save on every site. Resumecho never does it for you.',
+      'You choose how much it does: fill on your click and you press Save, or automatic mode, which fills and presses Save for you, one site at a time, after you accept that site\'s risk notice.',
+      'It never presses Apply, Send or Connect, and never signs in or solves a captcha for you.',
+    ].map((t) => h('li', {}, t))),
+    h('ol', { class: 'welcome-steps' }, [
+      'Add your resume: import it or try the sample.',
+      'Check it on the Profile tab, and fix what the yellow tags point out.',
+      'Read the advice on the Profile tab, and match your resume to a job ad (optional).',
+      'Sync tab: allow the sites you use, then fill by hand or start automatic mode.',
     ].map((t) => h('li', {}, t))),
     h('div', { class: 'row' },
       h('button', { class: 'primary', onclick: onSample }, 'Try the sample profile'),

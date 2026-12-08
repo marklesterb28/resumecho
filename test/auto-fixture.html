@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fake site for the automatic run</title>
+<!-- A stand-in for a profile edit dialog. Every button counts its own clicks in window.clicks, so a
+     test can prove that only Save (and, on the share prompt, Skip) is ever pressed.
+     window.mode: 'ok' (Save closes the form, the list shows up late), 'invalid' (Save shows an error
+     in div[aria-live=assertive]), 'silent' (Save does nothing), 'share' (Save moves the fake URL to
+     the share prompt, which has Post now, Skip and Next). -->
+<div id="dialog" role="dialog">
+  <label>Name <input id="name" value=""></label>
+  <div>
+    <button type="button" id="save">Save</button>
+    <button type="button">Apply</button>
+    <button type="button">Submit application</button>
+    <button type="button">Send</button>
+    <button type="button">Connect</button>
+    <button type="button">Save and apply</button>
+    <button type="button">Notify network</button>
+    <button type="button">Cancel</button>
+  </div>
+</div>
+<div id="share" hidden>
+  <button type="button">Post now</button>
+  <button type="button">Skip</button>
+  <button type="button">Next</button>
+</div>
+<div id="msgs"></div>
+<ul id="list"></ul>
+<script>
+  window.clicks = {};
+  window.mode = 'ok';
+  window.fakeUrl = 'https://site.test/in/me/edit/forms/x/';
+  window.listDelay = 0; // ms before the saved entry shows in the list
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const k = b.textContent.trim();
+    window.clicks[k] = (window.clicks[k] || 0) + 1;
+    if (b.id === 'save') {
+      const name = document.getElementById('name').value;
+      if (window.mode === 'invalid') {
+        document.getElementById('msgs').innerHTML = '<div aria-live="assertive"><p>Enter a valid name</p></div>';
+      } else if (window.mode === 'share') {
+        window.fakeUrl = 'https://site.test/in/me/edit/forms/next-action/1';
+        document.getElementById('dialog').hidden = true;
+        document.getElementById('share').hidden = false;
+      } else if (window.mode === 'ok') {
+        document.getElementById('dialog').hidden = true;
+        setTimeout(() => {
+          document.getElementById('list').innerHTML = '<li><a aria-label="Edit license or certification ' + name + '" href="/x/1">' + name + '</a></li>';
+        }, window.listDelay);
+      }
+    } else if (k === 'Skip') {
+      window.fakeUrl = 'https://site.test/in/me/details/certifications/';
+      document.getElementById('share').hidden = true;
+    }
+  });
+</script>

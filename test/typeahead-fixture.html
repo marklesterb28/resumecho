@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Typeahead fixture</title></head>
+<body>
+  <!-- A stand-in for LinkedIn's Add education form (docs/research/linkedin-fields.md section 13):
+       plain text inputs whose suggestions arrive after a delay as [role=listbox] [role=option] divs.
+       window.cfg = { delay, options } is set by each test: options null = the list never loads.
+       Ids are for the tests only; the filler must find everything by label text. -->
+  <div role="dialog" aria-modal="true">
+    <form>
+      <div><label for="sc">School*</label><input id="sc" type="text" autocomplete="off"></div>
+      <div><label for="dg">Degree</label><input id="dg" type="text" autocomplete="off"></div>
+      <div><label for="sk">Skill*</label><input id="sk" type="text" autocomplete="off"></div>
+    </form>
+    <button type="button" id="decoy">Outside the list</button>
+  </div>
+  <div id="host"></div>
+  <script>
+    window.cfg = { delay: 300, options: [] };
+    window.clicks = [];
+    window.created = false;
+    document.addEventListener('click', (e) => window.clicks.push(e.target.id || e.target.textContent.trim().split('\n')[0]));
+    let timer = 0;
+    const host = document.getElementById('host');
+    for (const input of document.querySelectorAll('input')) {
+      input.addEventListener('input', () => {
+        clearTimeout(timer);
+        host.innerHTML = '';
+        if (!input.value.trim() || !window.cfg.options) return;
+        timer = setTimeout(() => {
+          const lb = document.createElement('div');
+          lb.setAttribute('role', 'listbox');
+          for (const text of window.cfg.options) {
+            const o = document.createElement('div');
+            o.setAttribute('role', 'option');
+            // like LinkedIn: the name and its detail are separate lines
+            for (const line of text.split('\n')) { const d = document.createElement('div'); d.textContent = line; o.appendChild(d); }
+            o.addEventListener('click', () => {
+              if (/^create\b/i.test(text)) { window.created = true; input.value = text; }
+              else input.value = text.split('\n')[0];
+              host.innerHTML = '';
+            });
+            lb.appendChild(o);
+          }
+          host.appendChild(lb);
+        }, window.cfg.delay);
+      });
+    }
+  </script>
+</body>
+</html>

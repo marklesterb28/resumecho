@@ -16,6 +16,11 @@ export const TOUR_STEPS = [
     title: 'Keep your sites up to date',
     text: 'Each site gets a status here. After you fill a site and press Save on it yourself, tick "Mark as synced". Next time only the changes show up.',
   },
+  {
+    tab: 'sync',
+    title: 'Or let it run for you',
+    text: 'The "Automatic mode" box at the top of this tab does the filling and the Save presses for you, at a human pace, with a Stop button. You turn it on for one site at a time, after reading that site\'s risk notice. It never presses Apply, Send or Connect.',
+  },
 ];
 
 // Start by itself only for someone who has not seen the tour; replay always starts it.

@@ -191,7 +191,7 @@
   function drawMenu(note) {
     const d = data;
     const changed = new Set(d.changed || []);
-    const fillMode = d.mode === 'fill';
+    const fillMode = d.mode === 'fill' || d.mode === 'auto'; // level A fills too; its Run button is on the guided-run bar
     menu.replaceChildren(...[
       el('div', { class: 'head' }, el('strong', {}, `⇄ Resumecho · ${d.site.name}`),
         el('button', { class: 'link', type: 'button', onclick: () => chrome.runtime.sendMessage({ type: 'resumecho:open-app' }) }, 'Open app')),
@@ -531,13 +531,72 @@
     if (whereNow(st).key !== lastWhere) drawBar();
   }, 900);
 
-  async function runMsg(action) {
-    try { return await chrome.runtime.sendMessage({ type: 'resumecho:run', action }); } catch { return { ok: false, note: 'The extension was updated: reload this page.' }; }
+  async function runMsg(action, payload) {
+    try { return await chrome.runtime.sendMessage({ type: 'resumecho:run', action, payload }); } catch { return { ok: false, note: 'The extension was updated: reload this page.' }; }
+  }
+
+  // ---- Interruptions (ticket 04): checkpoint, sign-in, discard dialog, wrong page, site error ----
+  // The page is read here (url, text, a password box, whether the step's form is open); the detector
+  // in lib/interrupts.js decides. On a hit the run pauses (stored, so a reload keeps it) and the bar
+  // says what to do. Nothing is ever clicked or solved for the user.
+  const I = globalThis.ResumechoInterrupts;
+  let filled = []; // [element, value] of the fields Fill put in, to see on Continue that they still hold
+  const pageNow = () => {
+    const st = step();
+    let formBack = false;
+    try { formBack = !!st && formOpen(st); } catch { /* not readable */ }
+    return {
+      url: location.href,
+      text: (document.body?.innerText || '').slice(0, 20000),
+      signInForm: !!document.querySelector('input[type="password"]'),
+      formExpected: !!st && !!st.entry && lastWhere === 'open', // the form was open before: leaving it is a wrong page
+      formBack,
+      valuesHold: filled.every(([e, v]) => e.isConnected && e.value === v),
+    };
+  };
+  async function checkInterrupts() {
+    const st = step();
+    if (!I || !run || run.paused || !st || st.site !== data?.site?.id) return;
+    const hit = I.detect(pageNow(), st.site);
+    if (!hit) return;
+    const res = await runMsg('pause', { interrupt: hit });
+    if (res?.run) { run = res.run; drawBar(); }
+  }
+  let lastUrl = location.href;
+  setInterval(() => {
+    if (location.href !== lastUrl) lastUrl = location.href; // every page change gets a check
+    checkInterrupts();
+  }, 1200);
+  addEventListener('popstate', () => checkInterrupts());
+  addEventListener('hashchange', () => checkInterrupts());
+
+  async function continueRun() {
+    const res = await runMsg('continue', { page: pageNow() });
+    barNote = res?.note ? el('div', { class: res.ok ? 'note warn' : 'note bad', role: 'status' }, res.note) : null;
+    run = res?.run ?? run;
+    await drawBar();
   }
 
   async function drawBar() {
     const s = step();
     const here = (await load())?.site?.id;
+    if (s && run.paused && s.site === here) {
+      // Stopped: say what and what to do. Continue re-checks the page; Skip drops this step to by-hand; Stop ends the run.
+      const p = run.paused;
+      pointAt(null);
+      bar.replaceChildren(...[
+        el('div', { class: 't' }, `⏸ Resumecho paused · ${run.index + 1} of ${run.steps.length}`),
+        el('div', {}, el('strong', {}, `${s.siteName} · ${s.group}`)),
+        el('div', { class: 's', role: 'alert' }, p.message),
+        el('div', { class: 'row' },
+          p.changed ? null : el('button', { class: 'primary', type: 'button', onclick: continueRun }, 'Continue'),
+          el('button', { class: p.changed ? 'primary' : '', type: 'button', title: 'Do this step by hand instead', onclick: () => barAct('skip') }, 'Skip this step'),
+          el('button', { type: 'button', onclick: () => barAct('stop') }, 'Stop')),
+        barNote,
+      ].filter(Boolean));
+      bar.style.display = 'block';
+      return keepBarReachable();
+    }
     const head = () => el('div', { class: 't' }, run?.finished ? '⇄ Resumecho guided run done' : `⇄ Resumecho guided run · ${run.index + 1} of ${run.steps.length}`);
     if (actedHere && (run?.finished || (s && s.site !== here))) pointAt(null);
     if (actedHere && run?.finished) {
@@ -561,7 +620,16 @@
       return;
     }
     const d = data;
-    const canFill = d.mode === 'fill' && s.fillable && !s.removed;
+    const canFill = (d.mode === 'fill' || d.mode === 'auto') && s.fillable && !s.removed;
+    const canRun = d.mode === 'auto' && s.mode === 'auto' && canFill && !!globalThis.ResumechoAuto;
+    if (autoBusy) { // the run is going: Stop is always there and leaves the form as it is
+      pointAt(null);
+      bar.replaceChildren(head(), el('div', {}, el('strong', {}, `${s.siteName} · ${s.group}`)),
+        el('div', { class: 's', role: 'status' }, 'Automatic run is going. Press Stop at any time: the form stays as it is.'),
+        el('div', { class: 'row' }, el('button', { class: 'primary', type: 'button', onclick: () => { autoStop = true; } }, 'Stop')));
+      bar.style.display = 'block';
+      return keepBarReachable();
+    }
     const where = whereNow(s);
     lastWhere = where.key;
     pointAt(where.opener?.el || null);
@@ -577,7 +645,8 @@
       el('div', {}, el('strong', {}, `${s.siteName} · ${s.group}`)),
       el('div', { class: 's' }, what),
       el('div', { class: 'row' },
-        canFill && !barUndo ? el('button', { class: 'primary', type: 'button', onclick: barFill }, 'Fill this form') : null,
+        canRun ? el('button', { class: 'primary', type: 'button', title: 'Fills, presses Save, checks the result, then goes on to the next form. Never presses Apply, Send or Connect.', onclick: barRun }, 'Run automatically') : null,
+        canFill && !barUndo ? el('button', { class: canRun ? '' : 'primary', type: 'button', onclick: barFill }, 'Fill this form') : null,
         canFill && barUndo ? el('button', { type: 'button', onclick: barUndoFill }, 'Undo') : null,
         el('button', { class: canFill ? '' : 'primary', type: 'button', title: 'You pressed Save on the site: mark this form as synced and go to the next one', onclick: () => barAct('saved') }, 'Saved'),
         el('button', { type: 'button', onclick: () => barAct('skip') }, 'Skip'),
@@ -588,10 +657,66 @@
     keepBarReachable();
   }
 
+  // ---- Automatic run (level A, ticket 07) ----
+  // The user presses Run; lib/auto-page.js does fill, Save, read-back per step at human pace. The only
+  // clicks are Save and, on a share prompt, Skip (allowedPress). Stop sets a flag checked before every move.
+  let autoBusy = false, autoStop = false;
+  const humanPause = () => new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500));
+  async function barRun() {
+    const A = globalThis.ResumechoAuto;
+    if (!A || autoBusy || run?.paused) return;
+    autoBusy = true; autoStop = false; barNote = null;
+    await drawBar();
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const base = {
+      doc: document, url: () => location.href, sleep, pace: humanPause,
+      stopped: () => autoStop,
+      interrupt: () => (I ? I.detect(pageNow(), step().site) : null),
+      fillEntry: async (s) => {
+        const res = F.fillForm(data.fields, data.finders, { id: s.entry });
+        filled = res.ok ? [...document.querySelectorAll('input:not([type=password]):not([type=hidden]), textarea')].filter((e) => e.value).map((e) => [e, e.value]) : [];
+        return res.ok ? { ok: true } : { ok: false, reason: res.reason };
+      },
+      // Read back: a form still open must still hold what was put in; a closed form must show the entry's
+      // first value somewhere on the page (a list renders late, so look again a few times).
+      checkEntry: async () => {
+        if (filled.length && filled.every(([e]) => e.isConnected)) return filled.every(([e, v]) => e.value === v) ? { ok: true } : { ok: false, mismatches: ['a field changed after Save'] };
+        const want = (data.fields.find((f) => f.value && f.value.length > 2)?.value || '').replace(/\s+/g, ' ').slice(0, 40).toLowerCase();
+        if (!want) return { ok: true };
+        for (let i = 0; i < 6; i++) {
+          if ((document.body.innerText || '').replace(/\s+/g, ' ').toLowerCase().includes(want)) return { ok: true };
+          await sleep(1500);
+        }
+        return { ok: false, mismatches: [want] };
+      },
+    };
+    const page = A.createPage(base);
+    const h = {
+      ...page,
+      state: async () => { const r = await runMsg('state'); run = r?.run ?? run; return { step: r?.step || null }; },
+      act: async (action, payload) => { const r = await runMsg(action, payload); run = r?.run ?? run; if (action === 'saved') filled = []; return r; },
+    };
+    let out;
+    try { out = await A.runLoop(h); } catch (e) { out = { outcome: 'error', note: e.message }; }
+    autoBusy = false;
+    barNote = el('div', { class: out.outcome === 'finished' || out.outcome === 'manual' ? 'note' : 'note warn', role: 'status' },
+      out.outcome === 'finished' ? 'Automatic run done. The app has the summary.'
+      : out.outcome === 'manual' ? `Stopped at a step that needs you: ${run?.steps?.[run.index]?.modeReason || 'do it by hand.'}`
+      : out.outcome === 'stopped' ? 'Stopped. The form is as it was.'
+      : out.outcome === 'paused' ? 'Paused: see what to do below.' : `Could not go on: ${out.note || 'unknown error'}`);
+    dataAt = 0;
+    await drawBar();
+  }
+
   function barFill() {
+    if (run?.paused) return;
+    const stop = I?.detect(pageNow(), step().site); // before each field
+    if (stop) return void checkInterrupts();
     let res;
     try { res = F.fillForm(data.fields, data.finders, { id: step().entry }); } catch (e) { res = { ok: false, reason: `Could not fill: ${e.message}.` }; }
     barUndo = !!res.canUndo;
+    filled = res.ok ? [...document.querySelectorAll('input:not([type=password]):not([type=hidden]), textarea')].filter((e) => e.value).map((e) => [e, e.value]) : [];
+    runMsg('at', { field: step()?.entry ?? null });
     barNote = el('div', { class: res.ok ? (res.warn ? 'note warn' : 'note') : 'note bad', role: 'status' }, res.ok ? res.note
       : `${res.reason.startsWith('No profile') ? `Open the edit form for "${step().group}" first, then press Fill.` : res.reason}`);
     drawBar();
@@ -611,7 +736,9 @@
     barNote = res?.note ? el('div', { class: res.ok ? 'note' : 'note bad', role: 'status' }, res.note) : null;
     run = res?.run ?? null;
     dataAt = 0; // the changed list moved on
+    if (action === 'saved' || action === 'skip') filled = [];
     await drawBar();
+    checkInterrupts(); // after each save
   }
 
   document.documentElement.append(barHost);
@@ -620,7 +747,8 @@
     if (area !== 'local' || !changes.run) return;
     const next = changes.run.newValue ?? null;
     // Our own Saved/Skip already drew this state.
-    if (next && run && next.index === run.index && next.finished === run.finished && next.startedAt === run.startedAt) return;
+    if (next && run && next.index === run.index && next.finished === run.finished && next.startedAt === run.startedAt
+      && JSON.stringify(next.paused) === JSON.stringify(run.paused)) return;
     run = next;
     barUndo = false;
     if (!run) actedHere = false;

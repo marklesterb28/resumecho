@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Resumecho: One Resume for Job Profiles",
   "short_name": "Resumecho",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One master resume, synced to your job-site profiles and tailored per job. Local-only: nothing leaves your computer.",
   "permissions": [
     "storage",
@@ -22,7 +22,8 @@
     "*://*.seek.com/*",
     "*://*.jobstreet.com/*",
     "*://*.jobsdb.com/*",
-    "*://*.onlinejobs.ph/*"
+    "*://*.onlinejobs.ph/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js",

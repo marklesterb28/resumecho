@@ -49,7 +49,7 @@ test('Upwork strips links from the overview and warns', () => {
   p['x-resumecho'].sites.upwork.summary = 'See my work at https://example.com/work today.';
   const r = render(p, 'upwork');
   assert.equal(field(r, 'about').value, 'See my work at today.');
-  assert.ok(r.warnings.some((w) => w.includes('rejects links')));
+  assert.ok(r.warnings.some((w) => w.reason.includes('rejects links')));
 });
 
 test('Upwork title built from the general headline swaps "·" for "|" (Upwork rejects "·")', () => {
